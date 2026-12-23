@@ -8,7 +8,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { safeReturnTo } from "@/lib/auth/return-to";
 import { flags } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
 const ERRORS: Record<string, string> = {
   denied: "Sign-in was cancelled at Google.",
