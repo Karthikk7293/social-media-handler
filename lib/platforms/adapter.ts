@@ -3,10 +3,12 @@
  * (analytics sync, inbox, publishing, connect flow) only talks to platforms
  * through this interface, via getAdapter() and withAccount().
  */
-import type { DailyMetric, DateKey, InboxItem, MediaItem, Platform, TopPost } from "../types";
+import type { AccountId, DailyMetric, DateKey, InboxItem, MediaItem, Platform, TopPost } from "../types";
 
 /** A connected account with its tokens decrypted. Server-only; never send to the client. */
 export interface StoredAccount {
+  /** `${platform}:${externalId}`. Set `accountId` on every DailyMetric/TopPost/InboxItem you return to this. */
+  id: AccountId;
   platform: Platform;
   externalId: string;
   name: string;
@@ -46,6 +48,13 @@ export interface AuthorizeParams {
   redirectUri: string;
   /** S256 PKCE challenge, when the adapter uses PKCE. */
   codeChallenge?: string;
+  /**
+   * "Add another account": ask the platform to let the user pick or log into a
+   * different account instead of silently reusing the current one (e.g.
+   * Google prompt=select_account, Instagram force_reauth, Facebook
+   * auth_type=rerequest so the Page picker shows again). Best effort per platform.
+   */
+  chooseAccount?: boolean;
 }
 
 export interface ExchangeParams {
@@ -77,8 +86,12 @@ export interface PlatformAdapter {
 
   /** URL to send the user to for consent. */
   authorizeUrl(params: AuthorizeParams): string;
-  /** Code -> tokens -> the account/page/channel to manage. */
-  exchangeCode(params: ExchangeParams): Promise<ConnectResult>;
+  /**
+   * Code -> tokens -> the account(s) to manage. Usually one; Facebook returns
+   * one per Page the user granted (filtered by FACEBOOK_PAGE_ID if set).
+   * Throw a clear error when there is nothing to manage (no channel, no Page).
+   */
+  exchangeCode(params: ExchangeParams): Promise<ConnectResult[]>;
   /**
    * Fresh tokens when the stored ones are expired or close to it, otherwise null.
    * Throw PlatformApiError with authError=true when the user must reconnect.

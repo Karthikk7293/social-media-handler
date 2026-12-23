@@ -1,7 +1,7 @@
 import "server-only";
 import { MongoClient, type Collection, type Db, type Document } from "mongodb";
 import { config } from "../env";
-import type { DailyMetric, MediaItem, Platform, PlatformContent, PlatformResult, PostStatus } from "../types";
+import type { AccountId, DailyMetric, MediaItem, Platform, PlatformContent, PlatformResult, PostStatus } from "../types";
 
 /**
  * MongoDB access. One client per server instance (reused across requests).
@@ -42,15 +42,18 @@ async function ensureIndexes(db: Db): Promise<void> {
   await Promise.all([
     db.collection("posts").createIndex({ status: 1, scheduledAt: 1 }),
     db.collection("posts").createIndex({ updatedAt: -1 }),
+    db.collection("metrics_daily").createIndex({ accountId: 1, date: 1 }),
     db.collection("metrics_daily").createIndex({ platform: 1, date: 1 }),
+    db.collection("accounts").createIndex({ platform: 1 }),
   ]);
 }
 
 /* ---------- Document shapes ---------- */
 
-/** One connected account per platform; _id is the platform. Tokens are encrypted. */
+/** A connected account; _id is the AccountId `${platform}:${externalId}`. Tokens are encrypted. */
 export interface AccountDoc extends Document {
-  _id: Platform;
+  _id: AccountId;
+  platform: Platform;
   externalId: string;
   name: string;
   handle: string | null;
@@ -71,19 +74,20 @@ export interface PostDoc extends Document {
   _id: string;
   status: PostStatus;
   text: string;
+  accountIds: AccountId[];
   platforms: Platform[];
   overrides: Partial<Record<Platform, PlatformContent>>;
   media: MediaItem[];
   scheduledAt: Date | null;
   publishedAt: Date | null;
-  results: Partial<Record<Platform, PlatformResult>>;
+  results: Record<AccountId, PlatformResult>;
   /** QStash message that will publish this post, so it can be cancelled. */
   qstashMessageId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** _id is `${platform}:${date}`. */
+/** _id is `${accountId}:${date}`. */
 export interface MetricDoc extends DailyMetric, Document {
   _id: string;
   syncedAt: Date;

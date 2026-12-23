@@ -6,12 +6,19 @@
 
 export type Platform = "instagram" | "facebook" | "youtube" | "x";
 
+/**
+ * A connected account's id: `${platform}:${externalId}` (externalId is the
+ * platform's own user/page/channel id). Several accounts per platform are allowed.
+ */
+export type AccountId = string;
+
 /** A YYYY-MM-DD day in UTC. */
 export type DateKey = string;
 
-/** One platform's numbers for one day. Null means "this platform doesn't report it". */
+/** One account's numbers for one day. Null means "this platform doesn't report it". */
 export interface DailyMetric {
   platform: Platform;
+  accountId: AccountId;
   date: DateKey;
   /** Follower / subscriber count at the end of the day. */
   followers: number | null;
@@ -31,6 +38,7 @@ export interface DailyMetric {
 export interface TopPost {
   id: string;
   platform: Platform;
+  accountId: AccountId;
   text: string;
   url: string | null;
   thumbnailUrl: string | null;
@@ -54,6 +62,8 @@ export interface InboxItem {
   /** `${platform}:${externalId}`, stable across fetches. */
   id: string;
   platform: Platform;
+  /** The connected account this item belongs to; replies go out from it. */
+  accountId: AccountId;
   kind: InboxKind;
   authorName: string;
   authorHandle: string | null;
@@ -92,6 +102,9 @@ export interface PlatformContent {
 }
 
 export interface PlatformResult {
+  platform: Platform;
+  /** Account name at publish time, for display after an account is removed. */
+  accountName: string;
   status: "published" | "failed" | "skipped";
   externalId?: string;
   url?: string;
@@ -104,18 +117,23 @@ export interface Post {
   status: PostStatus;
   /** Shared text used by every platform unless overridden. */
   text: string;
+  /** The accounts the post goes to (one or more per platform). */
+  accountIds: AccountId[];
+  /** Platforms of those accounts; drives validation and per-platform overrides. */
   platforms: Platform[];
   overrides: Partial<Record<Platform, PlatformContent>>;
   media: MediaItem[];
   scheduledAt: string | null; // ISO
   publishedAt: string | null; // ISO
-  results: Partial<Record<Platform, PlatformResult>>;
+  /** Outcome per target account, keyed by AccountId. */
+  results: Record<AccountId, PlatformResult>;
   createdAt: string; // ISO
   updatedAt: string; // ISO
 }
 
 /** A connected account as the UI may see it (never includes tokens). */
 export interface ConnectedAccountView {
+  id: AccountId;
   platform: Platform;
   externalId: string;
   name: string;
@@ -131,8 +149,8 @@ export interface ConnectedAccountView {
  * Where a platform's data comes from right now.
  * - demo: the workspace isn't live yet (no sign-in/database/encryption keys)
  * - needs-app-keys: workspace is live, but this platform's developer app keys are missing
- * - not-connected: keys are there, the account hasn't been connected
- * - connected: real account connected
+ * - not-connected: keys are there, no account has been connected
+ * - connected: at least one real account is connected
  */
 export type PlatformState = "demo" | "needs-app-keys" | "not-connected" | "connected";
 
@@ -145,7 +163,13 @@ export interface PlatformMode {
   livePublishing: boolean;
   /** Plain-language reason shown next to a Demo badge. */
   reason: string;
-  account: ConnectedAccountView | null;
+  /** Real connected accounts (empty unless state is "connected"). */
+  accounts: ConnectedAccountView[];
+  /**
+   * The accounts the UI shows and works with for this platform: the real
+   * ones when liveData, otherwise the demo ones. Use this for account pickers.
+   */
+  displayAccounts: ConnectedAccountView[];
 }
 
 export interface WorkspaceMode {
@@ -158,6 +182,8 @@ export interface WorkspaceMode {
   /** QStash is configured: scheduled posts go out at the exact time. */
   scheduler: boolean;
   platforms: Record<Platform, PlatformMode>;
+  /** Every real connected account, across platforms. */
+  accounts: ConnectedAccountView[];
 }
 
 /** Result shape returned by every server action. */

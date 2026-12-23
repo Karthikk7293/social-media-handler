@@ -51,8 +51,4 @@ export async function finishOAuth(purpose: string, returnedState: string | null)
   return payload;
 }
 
-/** Only same-site relative paths are allowed as post-login destinations. */
-export function safeReturnTo(value: string | null | undefined, fallback = "/dashboard"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
-  return value;
-}
+export { safeReturnTo } from "./return-to";

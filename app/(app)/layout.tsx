@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Sidebar } from "@/components/shell/sidebar";
 import { requireUser } from "@/lib/auth/session";
 import { getWorkspaceMode } from "@/lib/mode";
 import { signOutAction } from "@/app/actions/auth";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  // Every app page depends on the session and on which keys are set, so never prerender one at build time.
+  await connection();
   const user = await requireUser();
   const mode = await getWorkspaceMode();
 

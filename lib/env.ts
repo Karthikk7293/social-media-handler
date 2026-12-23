@@ -117,6 +117,11 @@ export const REQUIRED_ENV = {
   x: ["X_CLIENT_ID", "X_CLIENT_SECRET"],
 } as const;
 
+/** Which of the given env vars are set (names only; values never leave the server). */
+export function envPresence(names: readonly string[]): { name: string; set: boolean }[] {
+  return names.map((name) => ({ name, set: Boolean(read(name)) }));
+}
+
 /**
  * The public base URL, used for OAuth redirect URIs and QStash callbacks.
  * APP_URL wins; on Vercel the production domain is used; locally, localhost.
