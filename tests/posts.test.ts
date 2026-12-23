@@ -1,0 +1,324 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { countChars } from "../lib/platforms/meta.ts";
+import {
+  gridRange,
+  groupPostsByDay,
+  localDayKey,
+  localInputToIso,
+  monthGrid,
+  moveToDay,
+  parseDayParam,
+  parseMonthParam,
+  shiftMonth,
+  toLocalInputValue,
+} from "../lib/posts/calendar.ts";
+import { demoPost, demoPosts, isDemoMediaUrl } from "../lib/posts/demo.ts";
+import { pendingTargets, platformOfAccountId, platformsOfAccounts, postTargets } from "../lib/posts/targets.ts";
+import { effectiveText, validatePost, type DraftInput, type ValidationIssue } from "../lib/posts/validate.ts";
+import { checkMediaFile, mediaKindOf } from "../lib/media/limits.ts";
+import { DEMO_ACCOUNT_LIST, demoAccountById } from "../lib/demo/workspace.ts";
+import type { MediaItem, Post } from "../lib/types.ts";
+
+const NOW = new Date("2026-03-10T12:00:00Z");
+
+function draft(partial: Partial<DraftInput>): DraftInput {
+  return { text: "Hello plants", platforms: [], overrides: {}, media: [], scheduledAt: null, ...partial };
+}
+
+const image = { type: "image" } as const;
+const video = { type: "video" } as const;
+
+function messages(issues: ValidationIssue[]): string[] {
+  return issues.map((i) => i.message);
+}
+
+function has(issues: ValidationIssue[], platform: ValidationIssue["platform"], field: ValidationIssue["field"]): boolean {
+  return issues.some((i) => i.platform === platform && i.field === field);
+}
+
+describe("validatePost", () => {
+  test("a plain text post to Facebook and X is fine", () => {
+    assert.deepEqual(validatePost(draft({ platforms: ["facebook", "x"] }), { intent: "publish", now: NOW }), []);
+  });
+
+  test("needs at least one account to publish, but a draft doesn't", () => {
+    assert.ok(has(validatePost(draft({}), { intent: "publish", now: NOW }), null, "platforms"));
+    assert.deepEqual(validatePost(draft({}), { intent: "draft", now: NOW }), []);
+  });
+
+  test("a draft needs something to save", () => {
+    const issues = validatePost(draft({ text: "   " }), { intent: "draft", now: NOW });
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].field, "text");
+    // A custom per-platform text counts as content.
+    assert.deepEqual(validatePost(draft({ text: "", overrides: { x: { text: "Only on X" } } }), { intent: "draft", now: NOW }), []);
+  });
+
+  test("text is required unless there is media", () => {
+    assert.ok(has(validatePost(draft({ text: "", platforms: ["facebook"] }), { intent: "publish", now: NOW }), "facebook", "text"));
+    assert.deepEqual(validatePost(draft({ text: "", platforms: ["facebook"], media: [image] }), { intent: "publish", now: NOW }), []);
+  });
+
+  test("X: 280 characters, and every link counts as 23", () => {
+    assert.deepEqual(validatePost(draft({ text: "a".repeat(280), platforms: ["x"] }), { intent: "publish", now: NOW }), []);
+    assert.ok(has(validatePost(draft({ text: "a".repeat(281), platforms: ["x"] }), { intent: "publish", now: NOW }), "x", "text"));
+
+    const longUrl = `https://lumenandleaf.example/${"p".repeat(200)}`;
+    assert.equal(countChars("x", `Read ${longUrl}`), 5 + 23);
+    const text = `${"a".repeat(250)} ${longUrl}`; // 251 + 23 = 274 on X, but 400+ elsewhere
+    assert.deepEqual(validatePost(draft({ text, platforms: ["x"] }), { intent: "publish", now: NOW }), []);
+  });
+
+  test("the over-limit message says by how much", () => {
+    const issues = validatePost(draft({ text: "a".repeat(290), platforms: ["x"] }), { intent: "publish", now: NOW });
+    assert.match(messages(issues).join(" "), /10 characters over/);
+  });
+
+  test("a per-platform override replaces the shared text for that platform only", () => {
+    const d = draft({ text: "a".repeat(400), platforms: ["x", "facebook"], overrides: { x: { text: "Short for X" } } });
+    assert.equal(effectiveText(d, "x"), "Short for X");
+    assert.equal(effectiveText(d, "facebook"), "a".repeat(400));
+    assert.deepEqual(validatePost(d, { intent: "publish", now: NOW }), []);
+    // A blank override falls back to the shared text.
+    assert.equal(effectiveText(draft({ text: "shared", overrides: { x: { text: "  " } } }), "x"), "shared");
+  });
+
+  test("Instagram needs at least one image or video", () => {
+    assert.ok(has(validatePost(draft({ platforms: ["instagram"] }), { intent: "publish", now: NOW }), "instagram", "media"));
+    assert.deepEqual(validatePost(draft({ platforms: ["instagram"], media: [image] }), { intent: "publish", now: NOW }), []);
+    assert.deepEqual(validatePost(draft({ platforms: ["instagram"], media: [video] }), { intent: "publish", now: NOW }), []);
+  });
+
+  test("Instagram caps captions at 2,200 and carousels at 10 items", () => {
+    assert.ok(has(validatePost(draft({ text: "a".repeat(2201), platforms: ["instagram"], media: [image] }), { intent: "publish", now: NOW }), "instagram", "text"));
+    const eleven = Array.from({ length: 11 }, () => image);
+    assert.ok(has(validatePost(draft({ platforms: ["instagram"], media: eleven }), { intent: "publish", now: NOW }), "instagram", "media"));
+  });
+
+  test("YouTube needs exactly one video and a title of at most 100 characters", () => {
+    const yt = (partial: Partial<DraftInput>) => validatePost(draft({ platforms: ["youtube"], ...partial }), { intent: "publish", now: NOW });
+
+    assert.ok(has(yt({ media: [], overrides: { youtube: { title: "Tour" } } }), "youtube", "media"));
+    assert.ok(has(yt({ media: [image], overrides: { youtube: { title: "Tour" } } }), "youtube", "media"));
+    assert.ok(has(yt({ media: [video, video], overrides: { youtube: { title: "Tour" } } }), "youtube", "media"));
+    assert.ok(has(yt({ media: [video] }), "youtube", "title"));
+    assert.ok(has(yt({ media: [video], overrides: { youtube: { title: "t".repeat(101) } } }), "youtube", "title"));
+    assert.deepEqual(yt({ media: [video], overrides: { youtube: { title: "t".repeat(100) } } }), []);
+  });
+
+  test("X takes no video and up to 4 images", () => {
+    assert.ok(has(validatePost(draft({ platforms: ["x"], media: [video] }), { intent: "publish", now: NOW }), "x", "media"));
+    assert.deepEqual(validatePost(draft({ platforms: ["x"], media: [image, image, image, image] }), { intent: "publish", now: NOW }), []);
+    assert.ok(has(validatePost(draft({ platforms: ["x"], media: [image, image, image, image, image] }), { intent: "publish", now: NOW }), "x", "media"));
+  });
+
+  test("Facebook can't mix photos and a video", () => {
+    assert.ok(has(validatePost(draft({ platforms: ["facebook"], media: [image, video] }), { intent: "publish", now: NOW }), "facebook", "media"));
+  });
+
+  test("scheduling needs a time at least a minute ahead and within a year", () => {
+    const d = (scheduledAt: string | null) => validatePost(draft({ platforms: ["facebook"], scheduledAt }), { intent: "schedule", now: NOW });
+    assert.ok(has(d(null), null, "scheduledAt"));
+    assert.ok(has(d("not a date"), null, "scheduledAt"));
+    assert.ok(has(d("2026-03-10T11:00:00Z"), null, "scheduledAt"));
+    assert.ok(has(d("2026-03-10T12:00:30Z"), null, "scheduledAt"));
+    assert.deepEqual(d("2026-03-10T12:05:00Z"), []);
+    assert.ok(has(d("2027-06-01T12:00:00Z"), null, "scheduledAt"));
+    // Publishing now ignores the time.
+    assert.deepEqual(validatePost(draft({ platforms: ["facebook"], scheduledAt: "2020-01-01T00:00:00Z" }), { intent: "publish", now: NOW }), []);
+  });
+});
+
+describe("media limits", () => {
+  test("accepts images and videos within size, refuses the rest", () => {
+    assert.equal(mediaKindOf("image/png"), "image");
+    assert.equal(mediaKindOf("video/quicktime"), "video");
+    assert.equal(mediaKindOf("image/gif"), null);
+    assert.equal(checkMediaFile({ name: "a.jpg", type: "image/jpeg", size: 1_000_000 }), null);
+    assert.match(checkMediaFile({ name: "big.jpg", type: "image/jpeg", size: 11 * 1024 * 1024 }) ?? "", /up to 10 MB/);
+    assert.match(checkMediaFile({ name: "doc.pdf", type: "application/pdf", size: 10 }) ?? "", /JPG/);
+  });
+});
+
+describe("calendar grid", () => {
+  test("weeks start on Monday and pad with the neighbouring months", () => {
+    // March 2026: the 1st is a Sunday, the 31st a Tuesday.
+    const weeks = monthGrid({ year: 2026, month: 2 }, new Date(2026, 2, 10, 12));
+    assert.equal(weeks.length, 6);
+    for (const week of weeks) assert.equal(week.length, 7);
+    assert.equal(weeks[0][0].key, "2026-02-23");
+    assert.equal(weeks[0][0].date.getDay(), 1);
+    assert.equal(weeks[0][0].inMonth, false);
+    assert.equal(weeks[0][6].key, "2026-03-01");
+    assert.equal(weeks[0][6].inMonth, true);
+    assert.equal(weeks[5][6].key, "2026-04-05");
+    assert.equal(weeks[5][6].inMonth, false);
+  });
+
+  test("marks today and past days", () => {
+    const days = monthGrid({ year: 2026, month: 2 }, new Date(2026, 2, 10, 12)).flat();
+    const today = days.filter((d) => d.isToday);
+    assert.deepEqual(today.map((d) => d.key), ["2026-03-10"]);
+    assert.equal(days.find((d) => d.key === "2026-03-09")?.isPast, true);
+    assert.equal(days.find((d) => d.key === "2026-03-10")?.isPast, false);
+    assert.equal(days.find((d) => d.key === "2026-03-11")?.isPast, false);
+  });
+
+  test("a month that starts on Monday needs no leading padding", () => {
+    // June 2026 starts on a Monday.
+    const { start, end } = gridRange({ year: 2026, month: 5 });
+    assert.equal(localDayKey(start), "2026-06-01");
+    assert.equal(localDayKey(end), "2026-07-06");
+  });
+
+  test("month params", () => {
+    assert.deepEqual(parseMonthParam("2026-03"), { year: 2026, month: 2 });
+    assert.equal(parseMonthParam("2026-13"), null);
+    assert.equal(parseMonthParam("26-03"), null);
+    assert.equal(parseMonthParam(undefined), null);
+    assert.deepEqual(shiftMonth({ year: 2026, month: 0 }, -1), { year: 2025, month: 11 });
+    assert.deepEqual(shiftMonth({ year: 2026, month: 11 }, 1), { year: 2027, month: 0 });
+    assert.equal(parseDayParam("2026-02-30"), null);
+    assert.equal(parseDayParam("2026-02-28"), "2026-02-28");
+  });
+
+  test("groups posts by local day, sorted by time, skipping undated drafts", () => {
+    const base = { publishedAt: null, updatedAt: new Date(2026, 0, 1).toISOString() };
+    const posts = [
+      { id: "b", status: "scheduled" as const, scheduledAt: new Date(2026, 2, 12, 15, 0).toISOString(), ...base },
+      { id: "a", status: "scheduled" as const, scheduledAt: new Date(2026, 2, 12, 9, 30).toISOString(), ...base },
+      { id: "c", status: "draft" as const, scheduledAt: null, ...base },
+      {
+        id: "d",
+        status: "published" as const,
+        scheduledAt: new Date(2026, 2, 11, 8, 0).toISOString(),
+        publishedAt: new Date(2026, 2, 13, 8, 1).toISOString(),
+        updatedAt: base.updatedAt,
+      },
+    ];
+    const byDay = groupPostsByDay(posts);
+    assert.deepEqual(byDay.get("2026-03-12")?.map((p) => p.id), ["a", "b"]);
+    // Published posts sit on the day they went out.
+    assert.deepEqual(byDay.get("2026-03-13")?.map((p) => p.id), ["d"]);
+    assert.equal(byDay.get("2026-03-11"), undefined);
+    assert.equal([...byDay.values()].flat().some((p) => p.id === "c"), false);
+  });
+
+  test("moving to another day keeps the local time of day", () => {
+    const moved = new Date(moveToDay(new Date(2026, 2, 12, 9, 30).toISOString(), "2026-03-20"));
+    assert.equal(localDayKey(moved), "2026-03-20");
+    assert.equal(moved.getHours(), 9);
+    assert.equal(moved.getMinutes(), 30);
+  });
+
+  test("datetime-local values round-trip through ISO", () => {
+    const local = "2026-03-12T09:30";
+    const iso = localInputToIso(local);
+    assert.ok(iso);
+    assert.equal(toLocalInputValue(new Date(iso)), local);
+    assert.equal(localInputToIso("2026-03-12"), null);
+  });
+});
+
+describe("demo posts", () => {
+  test("the same now gives the same posts", () => {
+    assert.deepEqual(demoPosts(NOW), demoPosts(new Date(NOW)));
+    assert.equal(demoPost("demo-post-01", NOW)?.text, demoPosts(NOW)[0].text);
+    assert.equal(demoPost("nope", NOW), null);
+  });
+
+  test("about 14 posts: past ones published or failed, upcoming ones scheduled, a couple of drafts", () => {
+    const posts = demoPosts(NOW);
+    assert.ok(posts.length >= 12 && posts.length <= 16);
+    assert.equal(new Set(posts.map((p) => p.id)).size, posts.length);
+
+    const count = (status: Post["status"]) => posts.filter((p) => p.status === status).length;
+    assert.ok(count("published") >= 3);
+    assert.ok(count("scheduled") >= 3);
+    assert.ok(count("draft") >= 2);
+    assert.ok(count("failed") >= 1);
+
+    for (const post of posts) {
+      if (post.status === "scheduled") {
+        const at = Date.parse(post.scheduledAt ?? "");
+        assert.ok(at > NOW.getTime(), `${post.id} should be in the future`);
+        assert.ok(at < NOW.getTime() + 21 * 86_400_000, `${post.id} should be within three weeks`);
+      }
+      if (post.status === "published" || post.status === "partial") {
+        assert.ok(Date.parse(post.publishedAt ?? "") < NOW.getTime(), `${post.id} should be in the past`);
+        assert.ok(Object.keys(post.results).length > 0);
+      }
+    }
+  });
+
+  test("every demo post targets demo accounts, with results per account", () => {
+    const posts = demoPosts(NOW);
+    for (const post of posts) {
+      assert.ok(post.accountIds.length > 0);
+      for (const id of post.accountIds) assert.ok(demoAccountById(id), `${id} is a demo account`);
+      assert.deepEqual(post.platforms, platformsOfAccounts(post.accountIds));
+      for (const [id, result] of Object.entries(post.results)) {
+        assert.ok(post.accountIds.includes(id));
+        assert.equal(result.platform, platformOfAccountId(id));
+        assert.ok(result.accountName.length > 0);
+      }
+      for (const m of post.media) assert.ok(isDemoMediaUrl(m.url));
+    }
+    // Some posts go to both Instagram accounts.
+    const instagram = DEMO_ACCOUNT_LIST.filter((a) => a.platform === "instagram").map((a) => a.id);
+    assert.ok(posts.some((p) => instagram.every((id) => p.accountIds.includes(id))));
+  });
+
+  test("the failed post has a believable error and the partial post fails on one account only", () => {
+    const posts = demoPosts(NOW);
+    const failed = posts.find((p) => p.status === "failed");
+    assert.ok(failed);
+    const errors = Object.values(failed.results).map((r) => r.error ?? "");
+    assert.ok(errors.every((e) => e.length > 20));
+
+    const partial = posts.find((p) => p.status === "partial");
+    assert.ok(partial);
+    const statuses = Object.values(partial.results).map((r) => r.status);
+    assert.ok(statuses.includes("published"));
+    assert.equal(statuses.filter((s) => s === "failed").length, 1);
+  });
+
+  test("demo posts are valid for what they claim to be", () => {
+    for (const post of demoPosts(NOW)) {
+      const intent = post.status === "draft" ? "draft" : "publish";
+      const issues = validatePost({ ...post, media: post.media.map((m: MediaItem) => ({ type: m.type })) }, { intent, now: NOW });
+      assert.deepEqual(issues, [], `${post.id}: ${messages(issues).join("; ")}`);
+    }
+  });
+});
+
+describe("targets", () => {
+  test("account ids map to platforms", () => {
+    assert.equal(platformOfAccountId("instagram:123"), "instagram");
+    assert.equal(platformOfAccountId("x:9"), "x");
+    assert.equal(platformOfAccountId("myspace:1"), null);
+    assert.equal(platformOfAccountId("nocolon"), null);
+    assert.deepEqual(platformsOfAccounts(["x:1", "instagram:2", "x:3"]), ["instagram", "x"]);
+  });
+
+  test("labels come from known accounts, then saved results; retries skip published accounts", () => {
+    const post = {
+      accountIds: ["instagram:1", "instagram:2", "x:3"],
+      results: {
+        "instagram:1": { platform: "instagram" as const, accountName: "Old name", status: "published" as const, at: NOW.toISOString() },
+        "x:3": { platform: "x" as const, accountName: "Shop on X", status: "failed" as const, error: "rate limited", at: NOW.toISOString() },
+      },
+    };
+    const labels = postTargets(post, [{ id: "instagram:1", name: "Lumen & Leaf", handle: "lumenandleaf" }]);
+    assert.deepEqual(
+      labels.map((l) => [l.id, l.name, l.result?.status ?? null]),
+      [
+        ["instagram:1", "Lumen & Leaf", "published"],
+        ["instagram:2", "instagram:2", null],
+        ["x:3", "Shop on X", "failed"],
+      ],
+    );
+    assert.deepEqual(pendingTargets(post), ["instagram:2", "x:3"]);
+  });
+});
