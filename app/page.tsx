@@ -1,10 +1,21 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChartLine, FileChartColumn, Inbox, KeyRound, Plug, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/shell/logo";
 import { buttonClass } from "@/components/ui/button";
 import { PlatformIcon, PlatformLabel } from "@/components/ui/platform-icon";
-import { flags } from "@/lib/env";
+import { appUrl, flags } from "@/lib/env";
 import { PLATFORMS } from "@/lib/platforms/meta";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO, SITE_TITLE } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+  // A page's openGraph and twitter replace the layout's (no deep merge), so repeat the shared fields.
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url: "/", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
+};
 
 const FEATURES = [
   {
@@ -50,6 +61,78 @@ const STEPS = [
     body: "Add as many accounts per platform as you manage. Each platform switches from demo to real numbers once one is connected.",
   },
 ];
+
+/** Shown on the page and given to search engines as FAQPage data, so the two never drift apart. */
+const FAQ = [
+  {
+    q: "Which social networks does it work with?",
+    a: "Instagram (professional accounts), Facebook Pages, YouTube and X. You can connect several accounts on each, for example two Instagram accounts and every Facebook Page you manage.",
+  },
+  {
+    q: "Does it cost anything to run?",
+    a: "The app is free and open source, and it runs on the free plans of Vercel, MongoDB Atlas, Cloudinary and Upstash. Only X charges for its API, about a cent per post, because X has no free tier.",
+  },
+  {
+    q: "Do I need Meta's app review to use Instagram and Facebook?",
+    a: "No. For accounts you own and manage, Meta's development mode with standard access is enough, so you can connect them without going through app review.",
+  },
+  {
+    q: "Can it publish at an exact time?",
+    a: "Yes. With Upstash QStash set up, scheduled posts go out within about a minute of the time you pick. Without it, they go out with the once-a-day job.",
+  },
+  {
+    q: "What do I see before I connect anything?",
+    a: "Every screen works straight away with sample data from a demo shop, and each section is marked Demo. Nothing is saved or posted until you add your keys and connect an account.",
+  },
+];
+
+/** Structured data for the landing page: what the site is, what the app does, and the FAQ. */
+function jsonLd(base: string) {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${base}/#website`,
+        url: `${base}/`,
+        name: SITE_NAME,
+        description: SITE_DESCRIPTION,
+        inLanguage: "en",
+      },
+      {
+        "@type": "WebApplication",
+        "@id": `${base}/#app`,
+        name: SITE_NAME,
+        url: `${base}/`,
+        description: SITE_DESCRIPTION,
+        applicationCategory: "BusinessApplication",
+        applicationSubCategory: "Social media management",
+        operatingSystem: "Any (web browser)",
+        browserRequirements: "Requires JavaScript",
+        isAccessibleForFree: true,
+        image: `${base}/opengraph-image`,
+        featureList: [
+          "Analytics for Instagram, Facebook, YouTube and X",
+          "Post composer with per-platform text and previews",
+          "Scheduling on a content calendar",
+          "Unified inbox for comments, messages and mentions",
+          "Reports with CSV export",
+          "Several accounts per platform",
+        ],
+        sameAs: [SITE_REPO],
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${base}/#faq`,
+        mainEntity: FAQ.map(({ q, a }) => ({
+          "@type": "Question",
+          name: q,
+          acceptedAnswer: { "@type": "Answer", text: a },
+        })),
+      },
+    ],
+  };
+}
 
 /** A static preview of the dashboard, plainly labelled as the demo workspace. */
 function PreviewCard() {
@@ -104,6 +187,11 @@ export default function HomePage() {
 
   return (
     <div className="min-h-dvh">
+      <script
+        type="application/ld+json"
+        // Escapes "<" so no string in the data can close the script tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(appUrl())).replace(/</g, "\\u003c") }}
+      />
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Logo />
         <nav aria-label="Site" className="flex items-center gap-1 sm:gap-2">
@@ -112,6 +200,9 @@ export default function HomePage() {
           </a>
           <a href="#live" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>
             How it goes live
+          </a>
+          <a href="#faq" className={buttonClass("ghost", "sm", "hidden md:inline-flex")}>
+            FAQ
           </a>
           <Link href={cta.href} className={buttonClass("primary", "sm")}>
             {cta.label}
@@ -201,12 +292,31 @@ export default function HomePage() {
             </ol>
           </div>
         </section>
+
+        <section id="faq" aria-labelledby="faq-title" className="border-t border-line bg-surface">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-[1fr_2fr]">
+            <div>
+              <h2 id="faq-title" className="text-2xl font-semibold tracking-tight">
+                Questions
+              </h2>
+              <p className="mt-3 text-ink-2">What it works with, what it costs to run, and what happens before you connect anything.</p>
+            </div>
+            <div className="divide-y divide-line">
+              {FAQ.map(({ q, a }) => (
+                <div key={q} className="py-5 first:pt-0 last:pb-0">
+                  <h3 className="font-semibold">{q}</h3>
+                  <p className="mt-1.5 text-ink-2">{a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-ink-2">
           <span>Social Media Handler</span>
-          <a href="https://github.com/Karthikk7293/social-media-handler" className="hover:text-ink">
+          <a href={SITE_REPO} className="hover:text-ink">
             Source on GitHub
           </a>
         </div>
