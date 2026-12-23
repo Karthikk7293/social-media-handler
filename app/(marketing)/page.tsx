@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChartLine, FileChartColumn, Inbox, KeyRound, Plug, ShieldCheck } from "lucide-react";
-import { Logo } from "@/components/shell/logo";
 import { buttonClass } from "@/components/ui/button";
 import { PlatformIcon, PlatformLabel } from "@/components/ui/platform-icon";
 import { appUrl, flags } from "@/lib/env";
 import { PLATFORMS } from "@/lib/platforms/meta";
+import { HOME_FAQ } from "@/lib/faq";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO, SITE_TITLE } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -62,31 +62,8 @@ const STEPS = [
   },
 ];
 
-/** Shown on the page and given to search engines as FAQPage data, so the two never drift apart. */
-const FAQ = [
-  {
-    q: "Which social networks does it work with?",
-    a: "Instagram (professional accounts), Facebook Pages, YouTube and X. You can connect several accounts on each, for example two Instagram accounts and every Facebook Page you manage.",
-  },
-  {
-    q: "Does it cost anything to run?",
-    a: "The app is free and open source, and it runs on the free plans of Vercel, MongoDB Atlas, Cloudinary and Upstash. Only X charges for its API, about a cent per post, because X has no free tier.",
-  },
-  {
-    q: "Do I need Meta's app review to use Instagram and Facebook?",
-    a: "No. For accounts you own and manage, Meta's development mode with standard access is enough, so you can connect them without going through app review.",
-  },
-  {
-    q: "Can it publish at an exact time?",
-    a: "Yes. With Upstash QStash set up, scheduled posts go out within about a minute of the time you pick. Without it, they go out with the once-a-day job.",
-  },
-  {
-    q: "What do I see before I connect anything?",
-    a: "Every screen works straight away with sample data from a demo shop, and each section is marked Demo. Nothing is saved or posted until you add your keys and connect an account.",
-  },
-];
 
-/** Structured data for the landing page: what the site is, what the app does, and the FAQ. */
+/** Structured data for the landing page: what the site is and what the app does. (FAQPage lives on /faq.) */
 function jsonLd(base: string) {
   return {
     "@context": "https://schema.org",
@@ -120,15 +97,6 @@ function jsonLd(base: string) {
           "Several accounts per platform",
         ],
         sameAs: [SITE_REPO],
-      },
-      {
-        "@type": "FAQPage",
-        "@id": `${base}/#faq`,
-        mainEntity: FAQ.map(({ q, a }) => ({
-          "@type": "Question",
-          name: q,
-          acceptedAnswer: { "@type": "Answer", text: a },
-        })),
       },
     ],
   };
@@ -192,25 +160,8 @@ export default function HomePage() {
         // Escapes "<" so no string in the data can close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(appUrl())).replace(/</g, "\\u003c") }}
       />
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <Logo />
-        <nav aria-label="Site" className="flex items-center gap-1 sm:gap-2">
-          <a href="#features" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>
-            Features
-          </a>
-          <a href="#live" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>
-            How it goes live
-          </a>
-          <a href="#faq" className={buttonClass("ghost", "sm", "hidden md:inline-flex")}>
-            FAQ
-          </a>
-          <Link href={cta.href} className={buttonClass("primary", "sm")}>
-            {cta.label}
-          </Link>
-        </nav>
-      </header>
 
-      <main>
+      <div>
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-10 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-16">
           <div>
             <h1 className="text-4xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-5xl">
@@ -302,7 +253,7 @@ export default function HomePage() {
               <p className="mt-3 text-ink-2">What it works with, what it costs to run, and what happens before you connect anything.</p>
             </div>
             <div className="divide-y divide-line">
-              {FAQ.map(({ q, a }) => (
+              {HOME_FAQ.map(({ q, a }) => (
                 <div key={q} className="py-5 first:pt-0 last:pb-0">
                   <h3 className="font-semibold">{q}</h3>
                   <p className="mt-1.5 text-ink-2">{a}</p>
@@ -311,16 +262,8 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-      </main>
+      </div>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-ink-2">
-          <span>Social Media Handler</span>
-          <a href={SITE_REPO} className="hover:text-ink">
-            Source on GitHub
-          </a>
-        </div>
-      </footer>
     </div>
   );
 }
