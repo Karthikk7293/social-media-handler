@@ -3,7 +3,7 @@
  * (analytics sync, inbox, publishing, connect flow) only talks to platforms
  * through this interface, via getAdapter() and withAccount().
  */
-import type { AccountId, DailyMetric, DateKey, InboxItem, MediaItem, Platform, TopPost } from "../types";
+import type { AccountId, DailyMetric, DateKey, InboxItem, MediaItem, Platform, PostFormat, TopPost } from "../types";
 
 /** A connected account with its tokens decrypted. Server-only; never send to the client. */
 export interface StoredAccount {
@@ -69,6 +69,12 @@ export interface PublishInput {
   title?: string;
   privacy?: "public" | "unlisted" | "private";
   media: MediaItem[];
+  /**
+   * How it goes out on this platform. Omitted or "post" is the platform's
+   * regular post; adapters only get formats their platform offers
+   * (lib/posts/formats.ts). Stories ignore `text`: they have no caption.
+   */
+  format?: PostFormat;
 }
 
 export interface PublishOutput {

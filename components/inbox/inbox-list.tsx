@@ -50,7 +50,7 @@ export function InboxList({
   return (
     <ul aria-label="Conversations" className="divide-y divide-line" onKeyDown={onKeyDown}>
       {items.map((item) => (
-        <li key={item.id}>
+        <li key={item.id} className="cv-auto [--cv-size:84px]">
           <Row
             item={item}
             selected={item.id === selectedId}

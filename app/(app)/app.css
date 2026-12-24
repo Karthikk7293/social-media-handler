@@ -1,0 +1,195 @@
+/*
+ * Motion and scrolling for the signed-in app (imported by app/(app)/layout.tsx).
+ *
+ * - Everything animates transform and opacity only, so it runs on the
+ *   compositor and never waits for JavaScript.
+ * - Motion lives inside `prefers-reduced-motion: no-preference`; with reduced
+ *   motion, elements simply appear in their final state.
+ * - Rules sit in the `components` layer, so a Tailwind utility on an element
+ *   still wins over them.
+ * - Stylesheets stay loaded after a client navigation to the public site, so
+ *   page-level rules are scoped to `.app-shell` (the app layout's root).
+ */
+
+@layer components {
+  /* ---------- Scrolling ------------------------------------------------------ */
+
+  /* The document is the app's scroll container: keep the scrollbar's space
+     reserved so pages don't shift sideways when they become scrollable. */
+  html:has(.app-shell) {
+    scrollbar-gutter: stable;
+  }
+
+  /* With the gutter reserved, the dialog scroll lock (react-remove-scroll)
+     would add the scrollbar's width a second time as body margin and nudge the
+     page left. The gutter already covers it. */
+  html:has(.app-shell) body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+
+  /* Opt-in for long lists: the browser skips rendering rows that are off
+     screen. Set --cv-size to a typical item height, e.g. [--cv-size:88px]. */
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--cv-size, 240px);
+  }
+
+  /* ---------- Skeletons ------------------------------------------------------ */
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  /* ---------- Sidebar link pending hint ------------------------------------- */
+
+  /* Fixed size and always rendered, so it never shifts the label. It only
+     shows if the navigation takes longer than a beat. */
+  .nav-pending {
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .nav-pending[data-pending="true"] {
+    opacity: 1;
+    transition-delay: 120ms;
+  }
+}
+
+:root {
+  --skeleton-sheen: rgba(255, 255, 255, 0.55);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --skeleton-sheen: rgba(255, 255, 255, 0.05);
+  }
+}
+:root[data-theme="dark"] {
+  --skeleton-sheen: rgba(255, 255, 255, 0.05);
+}
+
+@keyframes skeleton-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    /* A soft sheen sweeping across placeholder blocks. */
+    .skeleton::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
+      animation: skeleton-sheen 1.6s ease-in-out infinite;
+    }
+
+    /* Page enter (app/(app)/template.tsx): a quick fade-up when the section
+       changes, and a fade when real content replaces the loading skeleton.
+       `backwards` fill: no transform is left on the element afterwards, so it
+       never becomes a containing block for fixed-position descendants. */
+    .page-enter {
+      animation: page-enter 140ms ease-out backwards;
+    }
+    .page-enter > * {
+      animation: page-fade 120ms ease-out backwards;
+    }
+
+    /* Dialogs (components/ui/dialog.tsx) and the mobile menu. Radix sets
+       data-state and waits for the closing animation before unmounting. */
+    .dialog-overlay[data-state="open"] {
+      animation: overlay-in 160ms ease-out;
+    }
+    .dialog-overlay[data-state="closed"] {
+      animation: overlay-out 140ms ease-in forwards;
+    }
+    .dialog-content[data-state="open"] {
+      animation: dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .dialog-content[data-state="closed"] {
+      animation: dialog-out 120ms ease-in forwards;
+    }
+    .drawer-panel[data-state="open"] {
+      animation: drawer-in 240ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .drawer-panel[data-state="closed"] {
+      animation: drawer-out 180ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    }
+  }
+
+  /* Below `sm`, sheet dialogs slide up from the bottom edge instead. */
+  @media (prefers-reduced-motion: no-preference) and (width < 40rem) {
+    .dialog-sheet[data-state="open"] {
+      animation: sheet-in 260ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .dialog-sheet[data-state="closed"] {
+      animation: sheet-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    }
+  }
+}

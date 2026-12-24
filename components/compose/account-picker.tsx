@@ -116,7 +116,7 @@ export function AccountPicker({
                 <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-1.5 text-sm text-ink-2">
                   <Plug aria-hidden className="size-4" />
                   {p.state === "needs-app-keys" ? `Add the ${info.name} app keys first.` : `No ${info.name} account connected.`}
-                  <Link href="/accounts" className="font-medium text-accent-text underline underline-offset-2">
+                  <Link href="/accounts?connect=1" className="font-medium text-accent-text underline underline-offset-2">
                     Connect an account
                   </Link>
                 </div>

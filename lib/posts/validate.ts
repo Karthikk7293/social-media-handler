@@ -3,15 +3,17 @@
  * composer (inline messages) and again in the server actions, so the browser
  * and the server agree. Pure: relative .ts imports only.
  */
-import type { MediaItem, Platform, PlatformContent } from "../types.ts";
+import type { Platform, PlatformContent } from "../types.ts";
 import { countChars, PLATFORM_INFO, PLATFORMS } from "../platforms/meta.ts";
+import { formatMediaProblems, formatMediaUnknowns, formatName, formatOf, formatRule, type FormatMedia } from "./formats.ts";
 
 export interface DraftInput {
   text: string;
   /** Platforms of the target accounts (validation is per platform; every account of a platform gets the same content). */
   platforms: readonly Platform[];
   overrides: Partial<Record<Platform, PlatformContent>>;
-  media: readonly Pick<MediaItem, "type">[];
+  /** Width, height and length are optional: format checks use them when the upload reported them. */
+  media: readonly FormatMedia[];
   /** ISO time; only checked when scheduling. */
   scheduledAt?: string | null;
 }
@@ -84,41 +86,29 @@ function checkPlatform(draft: DraftInput, platform: Platform): ValidationIssue[]
   const info = PLATFORM_INFO[platform];
   const issues: ValidationIssue[] = [];
   const add = (field: IssueField, message: string) => issues.push({ platform, field, message });
+  const rule = formatRule(platform, formatOf(draft.overrides, platform));
 
   const images = draft.media.filter((m) => m.type === "image").length;
   const videos = draft.media.filter((m) => m.type === "video").length;
   const text = effectiveText(draft, platform);
 
-  if (text.trim() === "" && draft.media.length === 0) {
-    add("text", `${info.name}: write some text or add media.`);
+  // Stories have no caption: the text isn't sent, so it can't be missing or too long there.
+  if (rule.showsText) {
+    if (text.trim() === "" && draft.media.length === 0) {
+      add("text", `${info.name}: write some text or add media.`);
+    }
+
+    const chars = textStatus(draft, platform);
+    if (chars.over > 0) {
+      add("text", `${info.name}: ${chars.count.toLocaleString("en")} of ${chars.limit.toLocaleString("en")} characters, ${plural(chars.over, "character")} over.`);
+    }
   }
 
-  const chars = textStatus(draft, platform);
-  if (chars.over > 0) {
-    add("text", `${info.name}: ${chars.count.toLocaleString("en")} of ${chars.limit.toLocaleString("en")} characters, ${plural(chars.over, "character")} over.`);
-  }
-
-  if (info.requiresMedia && draft.media.length === 0) {
-    add("media", info.videoOnly ? `${info.name} needs a video.` : `${info.name} needs at least one image or video.`);
-  }
-
-  if (info.videoOnly) {
-    if (images > 0) add("media", `${info.name} only takes a video. Remove the ${images === 1 ? "image" : "images"}.`);
-    if (videos > 1) add("media", `${info.name} takes exactly one video; this post has ${videos}.`);
+  if (rule.format !== "post") {
+    // Reels, Stories and Shorts take exactly one item; their own checks replace the post-count ones.
+    for (const message of formatMediaProblems(platform, rule.format, draft.media)) add("media", message);
   } else {
-    if (images > info.maxImages) add("media", `${info.name} allows up to ${plural(info.maxImages, "image")}; this post has ${images}.`);
-    if (info.maxVideos === 0 && videos > 0) {
-      add("media", `${info.name} posts from here can't include video. Remove the video or untick ${info.name}.`);
-    } else if (videos > info.maxVideos) {
-      add("media", `${info.name} allows ${plural(info.maxVideos, "video")} per post; this post has ${videos}.`);
-    }
-    const maxItems = Math.max(info.maxImages, info.maxVideos);
-    if (images + videos > maxItems && images <= info.maxImages && videos <= info.maxVideos) {
-      add("media", `${info.name} allows up to ${plural(maxItems, "item")} per post.`);
-    }
-    if (platform === "facebook" && images > 0 && videos > 0) {
-      add("media", "Facebook can't mix photos and a video in one post.");
-    }
+    issues.push(...checkPostMedia(platform, images, videos));
   }
 
   const title = titleStatus(draft, platform);
@@ -127,6 +117,37 @@ function checkPlatform(draft: DraftInput, platform: Platform): ValidationIssue[]
     else if (title.over > 0) add("title", `${info.name} title: ${title.count} of ${title.limit} characters, ${plural(title.over, "character")} over.`);
   }
 
+  return issues;
+}
+
+/** Media checks for a regular post (the default format). */
+function checkPostMedia(platform: Platform, images: number, videos: number): ValidationIssue[] {
+  const info = PLATFORM_INFO[platform];
+  const issues: ValidationIssue[] = [];
+  const add = (message: string) => issues.push({ platform, field: "media", message });
+
+  if (info.requiresMedia && images + videos === 0) {
+    add(info.videoOnly ? `${info.name} needs a video.` : `${info.name} needs at least one image or video.`);
+  }
+
+  if (info.videoOnly) {
+    if (images > 0) add(`${info.name} only takes a video. Remove the ${images === 1 ? "image" : "images"}.`);
+    if (videos > 1) add(`${info.name} takes exactly one video; this post has ${videos}.`);
+  } else {
+    if (images > info.maxImages) add(`${info.name} allows up to ${plural(info.maxImages, "image")}; this post has ${images}.`);
+    if (info.maxVideos === 0 && videos > 0) {
+      add(`${info.name} posts from here can't include video. Remove the video or untick ${info.name}.`);
+    } else if (videos > info.maxVideos) {
+      add(`${info.name} allows ${plural(info.maxVideos, "video")} per post; this post has ${videos}.`);
+    }
+    const maxItems = Math.max(info.maxImages, info.maxVideos);
+    if (images + videos > maxItems && images <= info.maxImages && videos <= info.maxVideos) {
+      add(`${info.name} allows up to ${plural(maxItems, "item")} per post.`);
+    }
+    if (platform === "facebook" && images > 0 && videos > 0) {
+      add("Facebook can't mix photos and a video in one post.");
+    }
+  }
   return issues;
 }
 
@@ -172,6 +193,29 @@ export function validatePost(
   }
 
   return issues;
+}
+
+/**
+ * Things worth knowing that don't stop the post: text a Story won't show, or
+ * a video whose length or shape the upload didn't report. Shown as notes in
+ * the composer; never block saving, scheduling or publishing.
+ */
+export function postNotes(draft: Pick<DraftInput, "text" | "platforms" | "overrides" | "media">): ValidationIssue[] {
+  const notes: ValidationIssue[] = [];
+  for (const platform of PLATFORMS) {
+    if (!draft.platforms.includes(platform)) continue;
+    const rule = formatRule(platform, formatOf(draft.overrides, platform));
+    if (rule.format === "post") continue;
+    if (!rule.showsText && effectiveText(draft, platform).trim() !== "") {
+      notes.push({
+        platform,
+        field: "text",
+        message: `${formatName(platform, rule.format)} has no caption, so the text isn't posted to ${PLATFORM_INFO[platform].name}.`,
+      });
+    }
+    for (const message of formatMediaUnknowns(platform, rule.format, draft.media)) notes.push({ platform, field: "media", message });
+  }
+  return notes;
 }
 
 /** Issues for one platform (or the general ones with platform null). */

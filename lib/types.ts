@@ -92,6 +92,13 @@ export interface MediaItem {
   format: string | null;
 }
 
+/**
+ * How a post goes out on one platform. "post" is each platform's default
+ * (an Instagram feed post, a Facebook Page post, a YouTube video, a post on X);
+ * the others exist only where the platform has them (see lib/posts/formats.ts).
+ */
+export type PostFormat = "post" | "reel" | "story" | "short";
+
 /** Per-platform overrides of the shared post text. */
 export interface PlatformContent {
   text?: string;
@@ -99,6 +106,8 @@ export interface PlatformContent {
   title?: string;
   /** YouTube privacy. */
   privacy?: "public" | "unlisted" | "private";
+  /** Missing means "post" (posts saved before formats existed have none). */
+  format?: PostFormat;
 }
 
 export interface PlatformResult {

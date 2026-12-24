@@ -27,7 +27,7 @@ export const FOOTER_GROUPS: { title: string; links: MarketingLink[] }[] = [
     title: "Account",
     links: [
       { href: "/login", label: "Sign in" },
-      { href: "/signup", label: "Create an account" },
+      { href: "/signup", label: "Get early access" },
     ],
   },
   {

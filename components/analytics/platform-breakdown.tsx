@@ -29,7 +29,7 @@ export interface BreakdownGroup extends Entry {
 
 /** Where to go to make a platform live. */
 export function demoBadgeHref(source: SourceInfo): string {
-  return source.state === "not-connected" ? "/accounts" : "/settings";
+  return source.state === "not-connected" ? "/accounts?connect=1" : "/settings";
 }
 
 function byValue<T extends { value: number | null }>(a: T, b: T): number {

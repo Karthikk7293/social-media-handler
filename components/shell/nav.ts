@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Plug,
+  UserPlus,
   Settings,
   SquarePen,
   type LucideIcon,
@@ -44,6 +45,7 @@ export const NAV_SECTIONS: { title: string | null; items: NavItem[] }[] = [
     title: "Workspace",
     items: [
       { href: "/accounts", label: "Accounts", icon: Plug },
+      { href: "/signups", label: "Sign-ups", icon: UserPlus },
       { href: "/settings", label: "Setup", icon: Settings },
     ],
   },

@@ -5,6 +5,7 @@ import { flags } from "../env";
 import { PLATFORM_INFO } from "../platforms/meta";
 import { withAccount } from "../platforms/run";
 import type { AccountId, Platform, PlatformResult, Post, PostStatus } from "../types";
+import { formatOf } from "./formats";
 import { toPost } from "./store";
 import { effectiveText } from "./validate";
 
@@ -15,7 +16,8 @@ import { effectiveText } from "./validate";
  * - the "Publish now" and "Retry" actions.
  *
  * A post goes out once per target account (several accounts per platform
- * are allowed; each gets its platform's text/title/privacy). It is claimed
+ * are allowed; each gets its platform's text/title/privacy and format: a
+ * regular post, a Reel, a Story or a Short). It is claimed
  * atomically (status -> publishing) before anything goes out, so a duplicate
  * QStash delivery, the cron and a click can't post it twice. Each account's
  * outcome is saved as soon as it's known, and a retry only re-sends to the
@@ -109,6 +111,8 @@ async function publishToAccount(post: PostDoc, accountId: AccountId, accountName
         title: PLATFORM_INFO[platform].titleLimit !== null ? override.title?.trim() : undefined,
         privacy: platform === "youtube" ? (override.privacy ?? "public") : undefined,
         media: post.media,
+        // Posts saved before formats existed have none: "post", exactly as before.
+        format: formatOf(post.overrides, platform),
       }),
     );
     return {

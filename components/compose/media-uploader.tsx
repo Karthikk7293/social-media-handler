@@ -9,7 +9,7 @@ import { checkMediaFile, MAX_MEDIA_PER_POST, MEDIA_ACCEPT, MEDIA_RULES, mediaKin
 import type { MediaItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { ComposerMedia } from "./types";
-import { localMediaItem, uploadToCloudinary } from "./upload";
+import { localMediaItem, probeLocalMedia, uploadToCloudinary } from "./upload";
 
 function fromStored(item: MediaItem, index: number): ComposerMedia {
   return {
@@ -67,7 +67,10 @@ export function useMediaList(initial: MediaItem[], uploads: boolean) {
       objectUrls.current.set(key, objectUrl);
 
       if (!uploads) {
-        added.push({ key, name: file.name, type: kind, previewUrl: objectUrl, state: "local", progress: 100, error: null, item: localMediaItem(file, kind, objectUrl) });
+        const item = localMediaItem(file, kind, objectUrl);
+        added.push({ key, name: file.name, type: kind, previewUrl: objectUrl, state: "local", progress: 100, error: null, item });
+        // Size and length for the format checks (Stories, Reels, Shorts), read in the browser.
+        void probeLocalMedia(kind, objectUrl).then((probed) => update(key, { item: { ...item, ...probed } }));
         continue;
       }
 

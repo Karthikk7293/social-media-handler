@@ -151,7 +151,8 @@ export function PlatformSection({
   }
 
   return (
-    <Card aria-labelledby={headingId} className="flex flex-col">
+    // The id is the anchor for /accounts#instagram (the Add account pop-up's "Manage" links).
+    <Card id={platform} aria-labelledby={headingId} className="flex flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <PlatformIcon platform={platform} size={28} className="rounded-lg" />

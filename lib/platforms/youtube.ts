@@ -15,11 +15,9 @@ import {
 } from "./adapter";
 import {
   MediaTooLargeError,
-  YOUTUBE_DESCRIPTION_MAX_BYTES,
   YOUTUBE_SCOPES,
   apiErrorMessage,
   buildYoutubeDailyMetrics,
-  cleanYoutubeText,
   expiresAtFrom,
   isAllowedMediaUrl,
   mapYoutubeCommentThreads,
@@ -28,16 +26,16 @@ import {
   needsRefresh,
   parseScopes,
   pickThumbnail,
+  planYoutubeUpload,
   readCapped,
   reportRows,
-  utf8Bytes,
   videoMimeType,
-  youtubeTitle,
   youtubeVideosToTopPosts,
   youtubeWatchUrl,
   type YtAnalyticsReport,
   type YtCommentThread,
   type YtThumbnails,
+  type YoutubeUploadPlan,
   type YtVideo,
 } from "./google-x-mapping";
 import { requestJson, withQuery } from "./http";
@@ -432,22 +430,15 @@ export const youtubeAdapter: PlatformAdapter = {
   },
 
   async publish(account: StoredAccount, input: PublishInput): Promise<PublishOutput> {
-    const videos = input.media.filter((m) => m.type === "video");
-    if (input.media.length !== 1 || videos.length !== 1) {
-      throw new PlatformApiError("youtube", "A YouTube post needs exactly one video and nothing else.");
+    // A Short is a normal upload of a vertical or square video up to 3 minutes; the plan checks that.
+    let plan: YoutubeUploadPlan;
+    try {
+      plan = planYoutubeUpload(input);
+    } catch (err) {
+      throw new PlatformApiError("youtube", err instanceof Error ? err.message : String(err));
     }
-    const title = youtubeTitle(input.title, input.text);
-    if (!title) throw new PlatformApiError("youtube", "Add a title for the YouTube video.");
-    const description = cleanYoutubeText(input.text.trim());
-    if (utf8Bytes(description) > YOUTUBE_DESCRIPTION_MAX_BYTES) {
-      throw new PlatformApiError(
-        "youtube",
-        "The YouTube description is too long: the limit is 5,000 bytes, and emoji or non-Latin letters take more than one.",
-      );
-    }
-    const privacyStatus = input.privacy ?? "public";
 
-    const { bytes, mime } = await downloadVideo(videos[0]);
+    const { bytes, mime } = await downloadVideo(plan.video);
 
     // 1. Open a resumable upload session with the video's metadata.
     let start: Response;
@@ -460,7 +451,7 @@ export const youtubeAdapter: PlatformAdapter = {
           "X-Upload-Content-Length": String(bytes.byteLength),
           "X-Upload-Content-Type": mime,
         },
-        body: JSON.stringify({ snippet: { title, description }, status: { privacyStatus } }),
+        body: JSON.stringify(plan.resource),
         signal: AbortSignal.timeout(30_000),
         cache: "no-store",
       });

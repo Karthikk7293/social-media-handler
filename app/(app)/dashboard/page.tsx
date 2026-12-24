@@ -43,7 +43,7 @@ function parseMetric(value: string | undefined): MetricKey {
 function demoReason(sources: SourceInfo[]): { reason: string; href: string } {
   const reasons = new Set(sources.map((s) => s.reason));
   if (reasons.size === 1) return { reason: sources[0].reason, href: demoBadgeHref(sources[0]) };
-  return { reason: "Demo data. Connect your accounts on the Accounts page to see real numbers.", href: "/accounts" };
+  return { reason: "Demo data. Connect your accounts on the Accounts page to see real numbers.", href: "/accounts?connect=1" };
 }
 
 function metricValue(summary: PeriodSummary, metric: MetricKey): { value: number | null; change: number | null } {

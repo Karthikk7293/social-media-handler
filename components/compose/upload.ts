@@ -98,3 +98,36 @@ export function localMediaItem(file: File, kind: MediaKind, objectUrl: string): 
   const ext = file.name.includes(".") ? (file.name.split(".").pop()?.toLowerCase().slice(0, 8) ?? null) : null;
   return { url: objectUrl, publicId: null, type: kind, width: null, height: null, bytes: file.size, durationSec: null, format: ext };
 }
+
+/**
+ * Reads a local file's size and length in the browser (the demo doesn't
+ * upload, so Cloudinary can't report them). Lets the Story, Reel and Short
+ * checks work in the demo too. Resolves with nulls when the browser can't tell.
+ */
+export function probeLocalMedia(
+  kind: MediaKind,
+  objectUrl: string,
+): Promise<Pick<MediaItem, "width" | "height" | "durationSec">> {
+  const unknown = { width: null, height: null, durationSec: null };
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(unknown), 10_000);
+    const done = (value: Pick<MediaItem, "width" | "height" | "durationSec">) => {
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+    if (kind === "image") {
+      const img = new Image();
+      img.onload = () => done({ width: positive(img.naturalWidth), height: positive(img.naturalHeight), durationSec: null });
+      img.onerror = () => done(unknown);
+      img.src = objectUrl;
+      return;
+    }
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.muted = true;
+    video.onloadedmetadata = () =>
+      done({ width: positive(video.videoWidth), height: positive(video.videoHeight), durationSec: positive(video.duration) });
+    video.onerror = () => done(unknown);
+    video.src = objectUrl;
+  });
+}

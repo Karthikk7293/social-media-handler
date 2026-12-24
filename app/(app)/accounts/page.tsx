@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AddAccountButton } from "@/components/accounts/add-account-dialog";
 import { ConnectNotice, noticeFrom } from "@/components/accounts/connect-notice";
 import { PlatformSection } from "@/components/accounts/platform-section";
 import { SyncAllButton } from "@/components/accounts/sync-all-button";
@@ -42,12 +43,15 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           ) : null
         }
         actions={
-          mode.storage ? (
-            <SyncAllButton
-              accountIds={syncable}
-              disabledReason={syncable.length === 0 ? "No connected account has live data to sync yet." : null}
-            />
-          ) : null
+          <>
+            {mode.storage ? (
+              <SyncAllButton
+                accountIds={syncable}
+                disabledReason={syncable.length === 0 ? "No connected account has live data to sync yet." : null}
+              />
+            ) : null}
+            <AddAccountButton />
+          </>
         }
       />
 

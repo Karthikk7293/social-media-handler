@@ -3,8 +3,9 @@
  * API response -> domain mapping, X's weighted character count and media
  * guards. No framework or server-only imports, so node:test can load it.
  */
-import type { AccountId, DailyMetric, DateKey, InboxItem, InboxReply, TopPost } from "../types.ts";
+import type { AccountId, DailyMetric, DateKey, InboxItem, InboxReply, MediaItem, PostFormat, TopPost } from "../types.ts";
 import { addDays, daysBetween } from "../range.ts";
+import { formatMediaProblems } from "../posts/formats.ts";
 
 /* ---------------------------------------------------------------- scopes */
 
@@ -191,6 +192,51 @@ export function utf8Bytes(text: string): number {
 
 export function youtubeWatchUrl(videoId: string): string {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+}
+
+export interface YoutubeUploadPlan {
+  video: MediaItem;
+  /** The `videos.insert` resource (part=snippet,status). */
+  resource: { snippet: { title: string; description: string }; status: { privacyStatus: "public" | "unlisted" | "private" } };
+  /** Sent as a Short: YouTube classifies it from its shape and length, so nothing else changes. */
+  short: boolean;
+}
+
+/**
+ * What a YouTube upload sends. A Short is an ordinary upload: there is no
+ * Shorts endpoint or flag in the Data API, and YouTube treats square or
+ * vertical videos up to 3 minutes as Shorts
+ * (https://support.google.com/youtube/answer/15424877). So for a Short this
+ * only checks the video's shape and length (when known); the title,
+ * description and privacy are the same, and nothing like "#Shorts" is added.
+ * Throws a readable Error when YouTube can't take it.
+ */
+export function planYoutubeUpload(input: {
+  text: string;
+  title?: string;
+  privacy?: "public" | "unlisted" | "private";
+  media: MediaItem[];
+  format?: PostFormat;
+}): YoutubeUploadPlan {
+  const short = input.format === "short";
+  const videos = input.media.filter((m) => m.type === "video");
+  if (short) {
+    const [problem] = formatMediaProblems("youtube", "short", input.media);
+    if (problem) throw new Error(problem);
+  } else if (input.media.length !== 1 || videos.length !== 1) {
+    throw new Error("A YouTube post needs exactly one video and nothing else.");
+  }
+  const title = youtubeTitle(input.title, input.text);
+  if (!title) throw new Error("Add a title for the YouTube video.");
+  const description = cleanYoutubeText(input.text.trim());
+  if (utf8Bytes(description) > YOUTUBE_DESCRIPTION_MAX_BYTES) {
+    throw new Error("The YouTube description is too long: the limit is 5,000 bytes, and emoji or non-Latin letters take more than one.");
+  }
+  return {
+    video: videos[0],
+    resource: { snippet: { title, description }, status: { privacyStatus: input.privacy ?? "public" } },
+    short,
+  };
 }
 
 export interface YtAnalyticsReport {

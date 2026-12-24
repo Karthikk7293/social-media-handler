@@ -395,8 +395,8 @@ export function InboxView({
                 title="Your inbox is empty"
                 description="New comments, direct messages and mentions from your connected accounts show up here."
                 action={
-                  <ButtonLink href="/accounts" variant="secondary" size="sm">
-                    Manage accounts
+                  <ButtonLink href="/accounts?connect=1" variant="secondary" size="sm">
+                    Add an account
                   </ButtonLink>
                 }
               />

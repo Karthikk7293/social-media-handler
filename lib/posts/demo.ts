@@ -171,6 +171,41 @@ const SEEDS: DemoSeed[] = [
     accounts: [IG_WORKSHOPS],
   },
   {
+    status: "published",
+    day: -3,
+    hour: 7,
+    minute: 45,
+    text: "Behind the counter: unboxing this week's hoya delivery.",
+    accounts: [IG, FB],
+    // A Story on both: one vertical photo, no caption.
+    overrides: { instagram: { format: "story" }, facebook: { format: "story" } },
+    media: [image("hoya-unboxing.jpg", 1080, 1920)],
+  },
+  {
+    status: "scheduled",
+    day: 2,
+    hour: 17,
+    minute: 0,
+    text: "Workshop countdown: three seats left for Saturday's terrarium build.",
+    accounts: [IG, IG_WORKSHOPS],
+    overrides: { instagram: { format: "story" } },
+    media: [video("terrarium-teaser.mp4", 15, 1080, 1920)],
+  },
+  {
+    status: "scheduled",
+    day: 5,
+    hour: 12,
+    minute: 30,
+    text: "A root-bound snake plant gets a new home in under a minute. Loosen the roots, go up one pot size, water once, done.",
+    accounts: [YT, IG],
+    // A YouTube Short and an Instagram Reel from the same vertical clip.
+    overrides: {
+      youtube: { title: "Repotting a Root-Bound Snake Plant in 60 Seconds", privacy: "public", format: "short" },
+      instagram: { format: "reel" },
+    },
+    media: [video("snake-plant-repot.mp4", 58, 1080, 1920)],
+  },
+  {
     status: "draft",
     day: 0,
     hour: 0,
@@ -201,7 +236,7 @@ function platformsOf(accountIds: readonly AccountId[]): Platform[] {
   return PLATFORMS.filter((p) => found.has(p));
 }
 
-/** About 14 sample posts relative to `now`. Same `now`, same posts. */
+/** About 17 sample posts relative to `now` (Stories, a Reel and a Short among them). Same `now`, same posts. */
 export function demoPosts(now: Date = new Date()): Post[] {
   return SEEDS.map((seed, index) => {
     const at = utcDay(now, seed.day, seed.hour, seed.minute);

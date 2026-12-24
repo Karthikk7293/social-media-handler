@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { MediaItem } from "../lib/types.ts";
 import {
   MediaTooLargeError,
   X_SCOPES,
@@ -16,6 +17,7 @@ import {
   missingScopes,
   needsRefresh,
   parseScopes,
+  planYoutubeUpload,
   rankXTopPosts,
   readCapped,
   reportRows,
@@ -117,6 +119,43 @@ test("YouTube titles and descriptions", () => {
   assert.equal(youtubeTitle(undefined, "   "), "");
   assert.equal(cleanYoutubeText("a <b> c"), "a b c");
   assert.equal(utf8Bytes("é"), 2);
+});
+
+test("YouTube uploads: a regular video and a Short send the same metadata", () => {
+  const clip = (width: number | null, height: number | null, durationSec: number | null): MediaItem => ({
+    url: "https://res.cloudinary.com/demo/video/upload/v1/clip.mp4",
+    publicId: "smh/clip",
+    type: "video",
+    width,
+    height,
+    bytes: 1000,
+    durationSec,
+    format: "mp4",
+  });
+  const base = { text: "Repot <fast>", title: "Repot in 60 seconds", privacy: "unlisted" as const };
+
+  // No format: exactly as before.
+  const video = planYoutubeUpload({ ...base, media: [clip(1920, 1080, 600)] });
+  assert.deepEqual(video.resource, {
+    snippet: { title: "Repot in 60 seconds", description: "Repot fast" },
+    status: { privacyStatus: "unlisted" },
+  });
+  assert.equal(video.short, false);
+
+  // A Short is the same upload: no #Shorts added, nothing else changed.
+  const short = planYoutubeUpload({ ...base, media: [clip(1080, 1920, 58)], format: "short" });
+  assert.deepEqual(short.resource, video.resource);
+  assert.equal(short.short, true);
+  assert.ok(!JSON.stringify(short.resource).includes("#Shorts"));
+  assert.equal(planYoutubeUpload({ text: "", title: "Square", media: [clip(1080, 1080, 180)], format: "short" }).resource.status.privacyStatus, "public");
+  // Unknown size and length can't be checked here; YouTube decides.
+  assert.equal(planYoutubeUpload({ ...base, media: [clip(null, null, null)], format: "short" }).short, true);
+
+  assert.throws(() => planYoutubeUpload({ ...base, media: [clip(1920, 1080, 30)], format: "short" }), /vertical or square/);
+  assert.throws(() => planYoutubeUpload({ ...base, media: [clip(1080, 1920, 181)], format: "short" }), /up to 3 minutes/);
+  assert.throws(() => planYoutubeUpload({ ...base, media: [], format: "short" }), /YouTube Short needs one video/);
+  assert.throws(() => planYoutubeUpload({ ...base, media: [] }), /exactly one video/);
+  assert.throws(() => planYoutubeUpload({ text: "", media: [clip(1080, 1920, 30)], format: "short" }), /Add a title/);
 });
 
 test("Analytics rows become objects by column name", () => {

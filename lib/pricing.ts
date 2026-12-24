@@ -41,7 +41,7 @@ export const PLANS: Plan[] = [
       "3 social accounts",
       "30 scheduled posts a month",
       "Analytics for the last 30 days",
-      "Unified inbox with replies",
+      "A unified inbox with replies",
     ],
   },
   {
@@ -54,7 +54,7 @@ export const PLANS: Plan[] = [
     highlights: [
       "15 social accounts",
       "Unlimited scheduled posts",
-      "Stories, Reels and Shorts",
+      "Instagram and Facebook Stories",
       "One year of analytics and CSV/PDF reports",
       "Posting to X included",
     ],

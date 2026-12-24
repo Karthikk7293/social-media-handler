@@ -1,11 +1,17 @@
 /**
  * FAQ content. Pure data: /faq shows every group (and emits FAQPage JSON-LD),
  * the landing page shows HOME_FAQ.
+ *
+ * Answers state only what the app really does. Keep them plain text: they
+ * also go into the structured data.
  */
+import { PLANS } from "./pricing.ts";
 
 export interface FaqItem {
   q: string;
   a: string;
+  /** An optional "read more" link shown under the answer on /faq (not in the structured data). */
+  more?: { href: string; label: string };
 }
 
 export interface FaqGroup {
@@ -37,7 +43,178 @@ const BASICS: FaqItem[] = [
   },
 ];
 
-export const FAQ_GROUPS: FaqGroup[] = [{ id: "basics", title: "The basics", items: BASICS }];
+const ACCOUNTS: FaqItem[] = [
+  {
+    q: "Which Instagram accounts can I connect?",
+    a: "Instagram professional accounts, either business or creator, through Instagram Login. Personal accounts can't be connected.",
+  },
+  {
+    q: "How do Facebook Pages connect?",
+    a: "Through Facebook Login for Business. Every Page you grant access to becomes its own account, so you can manage several Pages side by side.",
+  },
+  {
+    q: "How do YouTube and X connect?",
+    a: "A YouTube channel connects through Google sign-in, and an X account through X's own sign-in. Each one becomes its own account in the app.",
+  },
+  {
+    q: "Can I connect more than one account per platform?",
+    a: "Yes. Connect as many as you manage, for example two Instagram accounts, a couple of YouTube channels and every Facebook Page you run. Analytics can show them together or filtered to one account.",
+  },
+  {
+    q: "What happens when I disconnect an account?",
+    a: "Its tokens and stored analytics are deleted. Posts that were already published stay on the platform, and you can connect the account again at any time.",
+  },
+];
+
+const PUBLISHING: FaqItem[] = [
+  {
+    q: "What can I post to Instagram?",
+    a: "Photo and video posts, carousels of up to 10 items, Reels (3 seconds to 15 minutes) and Stories (a photo, or a video of 3 to 60 seconds). A post with a single video goes out as a Reel. Meta lets only business accounts publish Stories through its API.",
+  },
+  {
+    q: "Can I post Instagram Stories?",
+    a: "Yes, from business accounts. Meta only allows Stories to be published through its API for business accounts, so creator accounts can't post Stories from here.",
+  },
+  {
+    q: "What can I post to a Facebook Page?",
+    a: "Text, photo, multi-photo and video posts, and Stories. A Facebook Story can be a photo, or a video of 3 to 60 seconds.",
+  },
+  {
+    q: "Can I upload YouTube Shorts?",
+    a: "Yes. You can upload regular videos and Shorts. A Short is a vertical or square video of up to 3 minutes.",
+  },
+  {
+    q: "Why are my YouTube uploads private?",
+    a: "YouTube keeps videos uploaded through an API project private until that project passes YouTube's API audit. Until the Google Cloud project behind the app has passed it, uploads stay private.",
+  },
+  {
+    q: "Do Stories have a caption?",
+    a: "No. Stories carry no caption, so the text you write is used for the other formats only.",
+  },
+  {
+    q: "What files can I upload?",
+    a: "Images in JPG, PNG or WebP up to 10 MB each, and videos in MP4 or MOV up to 100 MB each, with up to 10 items per post. Instagram needs JPEG, so other images are converted for it automatically.",
+  },
+  {
+    q: "Can I write different text for each platform?",
+    a: "Yes. Write the post once, then tailor the text for each platform and preview it before you publish or schedule it.",
+  },
+  {
+    q: "What if a post fails on one account?",
+    a: "The other accounts still publish. The post shows which account failed, and you can retry that account without posting to the others again.",
+  },
+  {
+    q: "When does the daily job run?",
+    a: "At 02:30 UTC. Without Upstash QStash, that's when scheduled posts that are due get published. With QStash, they go out within about a minute of their time instead.",
+  },
+];
+
+const INBOX_AND_ANALYTICS: FaqItem[] = [
+  {
+    q: "What shows up in the inbox?",
+    a: "Instagram comments and DMs, Facebook comments and Messenger messages, YouTube comments and X mentions, in one list. Reading X mentions costs money, so it's off unless you turn it on.",
+  },
+  {
+    q: "Why can't I reply to an older message?",
+    a: "Meta only allows replies to Instagram and Messenger messages within 24 hours of the person's last message. After that, reply from the Instagram or Facebook app.",
+  },
+  {
+    q: "What do the analytics show?",
+    a: "Followers, views, reach and engagement for each account, plus your top posts. Pick 7, 30 or 90 days, and each number is compared with the period before. You can look at every account together or filter to one.",
+  },
+  {
+    q: "How far back does the data go?",
+    a: "The first sync pulls the last 90 days. After that, new data is synced every day.",
+  },
+  {
+    q: "Can I export reports?",
+    a: "Yes. Download the numbers as a CSV file, or print the report to PDF from your browser.",
+  },
+];
+
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five"];
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** "A; B; and C". */
+function joinWithAnd(parts: string[]): string {
+  if (parts.length <= 1) return parts.join("");
+  return `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}`;
+}
+
+/** Built from lib/pricing.ts, so it always names the plans the pricing page shows. */
+const plansAnswer = `There are ${NUMBER_WORDS[PLANS.length] ?? PLANS.length}: ${joinWithAnd(
+  PLANS.map((p) => `${p.name}, ${lowerFirst(p.tagline.replace(/\.$/, ""))}`),
+)}. The pricing page compares them feature by feature.`;
+
+const PRICING: FaqItem[] = [
+  {
+    q: "What plans are there?",
+    a: plansAnswer,
+    more: { href: "/pricing", label: "Compare the plans" },
+  },
+  {
+    q: "Will I be charged when I sign up?",
+    a: "No. Billing isn't live yet. Picking a plan puts you on the early-access list, and nothing is charged. We'll show you the terms before anything is ever charged.",
+  },
+  {
+    q: "How does early access work?",
+    a: "Accounts open in stages. Join the list with the plan you're interested in, and we'll email you when your account is ready.",
+    more: { href: "/signup", label: "Join the early-access list" },
+  },
+  {
+    q: "Can I run it myself for free?",
+    a: "Yes. The source code is on GitHub, and it runs on the free tiers of Vercel, MongoDB Atlas, Cloudinary and Upstash. The one running cost is X: posting there costs about a cent per post, paid to X.",
+  },
+];
+
+const SECURITY: FaqItem[] = [
+  {
+    q: "How are my account tokens stored?",
+    a: "Each platform's tokens are encrypted with AES-256-GCM before they're saved, and they're used only to talk to the platform they came from.",
+  },
+  {
+    q: "Who can sign in?",
+    a: "Sign-in is with Google, and only email addresses on the allowed list can open the workspace.",
+  },
+  {
+    q: "Do you use tracking or advertising cookies?",
+    a: "No. The only cookies are an httpOnly session cookie that keeps you signed in and a short-lived one used while you sign in.",
+  },
+  {
+    q: "Do you sell my data or show ads?",
+    a: "No. Your data is used only to provide the features you use: publishing, the inbox, analytics and reports.",
+    more: { href: "/privacy", label: "Read the privacy policy" },
+  },
+  {
+    q: "How do I delete my data?",
+    a: "Disconnect an account on the Accounts page and its tokens and stored analytics are deleted. You can also revoke the app's access on each platform, or ask us to delete everything.",
+    more: { href: "/data-deletion", label: "Data deletion instructions" },
+  },
+];
+
+export const FAQ_GROUPS: FaqGroup[] = [
+  { id: "basics", title: "The basics", items: BASICS },
+  { id: "accounts", title: "Accounts & platforms", items: ACCOUNTS },
+  { id: "publishing", title: "Publishing", items: PUBLISHING },
+  { id: "inbox-and-analytics", title: "Inbox & analytics", items: INBOX_AND_ANALYTICS },
+  { id: "pricing", title: "Pricing & billing", items: PRICING },
+  { id: "security", title: "Security & privacy", items: SECURITY },
+];
 
 /** The questions shown on the landing page. */
 export const HOME_FAQ: FaqItem[] = BASICS;
+
+/** A stable anchor for one question on /faq, e.g. "publishing-can-i-upload-youtube-shorts". */
+export function faqItemId(groupId: string, question: string): string {
+  const slug = question
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/, "");
+  return `${groupId}-${slug}`;
+}

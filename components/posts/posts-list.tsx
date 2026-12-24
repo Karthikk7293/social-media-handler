@@ -13,7 +13,7 @@ export function PostsList({ posts, accounts, heading }: { posts: Post[]; account
       </h2>
       <ul className="divide-y divide-line">
         {posts.map((post) => (
-          <li key={post.id}>
+          <li key={post.id} className="cv-auto [--cv-size:120px]">
             <PostRow post={post} accounts={accounts} />
           </li>
         ))}

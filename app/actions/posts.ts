@@ -9,6 +9,7 @@ import { demoAccountById } from "@/lib/demo/workspace";
 import { getWorkspaceMode } from "@/lib/mode";
 import { PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
 import { publishPost } from "@/lib/posts/publish";
+import { POST_FORMATS, supportsFormat } from "@/lib/posts/formats";
 import { cancelPublish, schedulePublish } from "@/lib/posts/scheduler";
 import {
   createPost,
@@ -60,6 +61,8 @@ const overrideSchema = z
     text: z.string().max(MAX_TEXT_CHARS).optional(),
     title: z.string().max(500).optional(),
     privacy: z.enum(["public", "unlisted", "private"]).optional(),
+    /** Feed post, Reel, Story or Short; only formats the platform offers are kept. */
+    format: z.enum(POST_FORMATS).optional(),
   })
   .strict();
 
@@ -128,6 +131,8 @@ function toContent(input: z.infer<typeof draftSchema>): PostContent {
       ...(o.text !== undefined && o.text.trim() !== "" ? { text: o.text } : {}),
       ...(o.title !== undefined && o.title.trim() !== "" ? { title: o.title.trim() } : {}),
       ...(o.privacy ? { privacy: o.privacy } : {}),
+      // "post" is the default, so it isn't stored; neither is a format the platform doesn't offer.
+      ...(o.format && o.format !== "post" && supportsFormat(platform, o.format) ? { format: o.format } : {}),
     };
     if (Object.keys(clean).length > 0) overrides[platform] = clean;
   }
