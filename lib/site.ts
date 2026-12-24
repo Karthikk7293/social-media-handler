@@ -12,3 +12,28 @@ export const SITE_REPO = "https://github.com/Karthikk7293/social-media-handler";
 export function siteUrl(): URL {
   return new URL(appUrl());
 }
+
+/** Shown on the legal pages. Set these in the environment before going public. */
+export const LEGAL_EFFECTIVE_DATE = "December 23, 2026";
+
+export interface LegalInfo {
+  /** Who runs the service (a person or a company). */
+  operator: string;
+  /** Whose laws govern the terms. */
+  jurisdiction: string;
+  /** Where to reach the operator: an email address if set, otherwise the GitHub issues page. */
+  contactEmail: string | null;
+  contactHref: string;
+  contactLabel: string;
+}
+
+export function legalInfo(): LegalInfo {
+  const email = process.env.SUPPORT_EMAIL?.trim() || null;
+  return {
+    operator: process.env.LEGAL_NAME?.trim() || SITE_NAME,
+    jurisdiction: process.env.LEGAL_JURISDICTION?.trim() || "India",
+    contactEmail: email,
+    contactHref: email ? `mailto:${email}` : `${SITE_REPO}/issues`,
+    contactLabel: email ?? "the project's GitHub issues page",
+  };
+}

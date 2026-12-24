@@ -23,6 +23,7 @@ import {
 } from "./meta-graph";
 import {
   IG_DAILY_METRICS,
+  IG_STORY_BUSINESS_ONLY,
   cleanInstagramCode,
   conversationToInboxItem,
   countByDay,
@@ -32,6 +33,9 @@ import {
   igCommentToInboxItem,
   igDailyMetric,
   igMediaToTopPost,
+  instagramContainerParams,
+  isInstagramBusiness,
+  isNotBusinessError,
   messagingErrorMessage,
   parseInstagramCodeResponse,
   planInstagramPublish,
@@ -50,8 +54,10 @@ import {
 /**
  * Instagram through the "Instagram API with Instagram Login"
  * (graph.instagram.com): a professional (Business or Creator) account, no
- * Facebook Page needed. Docs:
+ * Facebook Page needed. Stories are the exception: Instagram only lets
+ * business accounts publish them through the API. Docs:
  * https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
+ * https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
  */
 
 const SCOPES = [
@@ -88,6 +94,8 @@ interface IgProfile {
   user_id?: string | number;
   username?: string;
   name?: string;
+  /** "BUSINESS" or "MEDIA_CREATOR". */
+  account_type?: string;
   profile_picture_url?: string;
   followers_count?: number;
 }
@@ -130,12 +138,22 @@ function asError(err: unknown): PlatformApiError {
 // Publishing
 // ---------------------------------------------------------------------------
 
+/** What Instagram accepts, added to a "couldn't process" error. */
+const FEED_MEDIA_RULES = "Images must be JPEG between 4:5 and 1.91:1; videos MP4/MOV (H.264, AAC).";
+const STORY_MEDIA_RULES = "Story images must be JPEG up to 8 MB; story videos MP4/MOV (H.264 or HEVC, AAC), 3 to 60 seconds, at most 1920 pixels wide.";
+
 /**
  * Waits for a media container to be ready. Meta suggests polling about once
  * a minute for up to five minutes; a serverless request can't wait that long,
  * so this polls faster with a bounded wait and fails with a clear message.
  */
-async function waitForContainer(token: string, containerId: string, maxMs: number, what: string): Promise<void> {
+async function waitForContainer(
+  token: string,
+  containerId: string,
+  maxMs: number,
+  what: string,
+  rules = FEED_MEDIA_RULES,
+): Promise<void> {
   const deadline = Date.now() + maxMs;
   let delay = 1_500;
   for (;;) {
@@ -154,8 +172,7 @@ async function waitForContainer(token: string, containerId: string, maxMs: numbe
         );
         throw new PlatformApiError(
           "instagram",
-          `Instagram couldn't process the ${what}${detail.status ? ` (${detail.status})` : ""}. ` +
-            "Images must be JPEG between 4:5 and 1.91:1; videos MP4/MOV (H.264, AAC).",
+          `Instagram couldn't process the ${what}${detail.status ? ` (${detail.status})` : ""}. ${rules}`,
         );
       }
       case "EXPIRED":
@@ -179,19 +196,33 @@ async function createContainer(token: string, userId: string, params: Query): Pr
 }
 
 async function buildContainer(token: string, userId: string, plan: IgPublishPlan): Promise<string> {
-  const caption = plan.caption || undefined;
   switch (plan.kind) {
     case "image": {
-      const id = await createContainer(token, userId, { image_url: plan.imageUrl, caption });
+      const id = await createContainer(token, userId, instagramContainerParams(plan));
       await waitForContainer(token, id, IMAGE_WAIT_MS, "image");
       return id;
     }
     case "reel": {
-      const id = await createContainer(token, userId, { media_type: "REELS", video_url: plan.videoUrl, caption, share_to_feed: true });
+      const id = await createContainer(token, userId, instagramContainerParams(plan));
       await waitForContainer(token, id, VIDEO_WAIT_MS, "video");
       return id;
     }
+    case "story": {
+      let id: string;
+      try {
+        id = await createContainer(token, userId, instagramContainerParams(plan));
+      } catch (err) {
+        // Creator accounts get "(#10) The user is not an Instagram Business".
+        const e = asError(err);
+        if (isNotBusinessError(e.message)) throw new PlatformApiError("instagram", IG_STORY_BUSINESS_ONLY, e.status);
+        throw e;
+      }
+      if (plan.mediaType === "video") await waitForContainer(token, id, VIDEO_WAIT_MS, "story video", STORY_MEDIA_RULES);
+      else await waitForContainer(token, id, IMAGE_WAIT_MS, "story image", STORY_MEDIA_RULES);
+      return id;
+    }
     case "carousel": {
+      const caption = plan.caption || undefined;
       const children = await mapLimit(plan.children, 3, (child) =>
         createContainer(
           token,
@@ -214,6 +245,21 @@ async function buildContainer(token: string, userId: string, plan: IgPublishPlan
       return id;
     }
   }
+}
+
+/**
+ * Stories need a business account. The type saved at connect says so when
+ * it's "BUSINESS"; otherwise (unknown, or a creator account that may have
+ * switched since) ask Instagram now. If that check itself fails, go ahead
+ * and let Meta's own error decide.
+ */
+async function assertCanPublishStories(account: StoredAccount): Promise<void> {
+  if (isInstagramBusiness(account.extra.igAccountType) === true) return;
+  const me = await bestEffort(
+    graphGet<{ account_type?: string }>("instagram", igGraph("me"), { ...igAuth(account.accessToken), fields: "account_type" }),
+    {} as { account_type?: string },
+  );
+  if (isInstagramBusiness(me.account_type) === false) throw new PlatformApiError("instagram", IG_STORY_BUSINESS_ONLY);
 }
 
 // ---------------------------------------------------------------------------
@@ -279,7 +325,7 @@ export const instagramAdapter: PlatformAdapter = {
 
     const raw = await graphGet<IgProfile & { data?: IgProfile[] }>("instagram", igGraph("me"), {
       ...igAuth(long.access_token),
-      fields: "id,user_id,username,name,profile_picture_url,followers_count",
+      fields: "id,user_id,username,name,account_type,profile_picture_url,followers_count",
     });
     const me: IgProfile = Array.isArray(raw.data) && raw.data[0] ? raw.data[0] : raw;
     const userId = me.user_id !== undefined && me.user_id !== null ? String(me.user_id) : me.id;
@@ -298,7 +344,12 @@ export const instagramAdapter: PlatformAdapter = {
           name: me.name || me.username || "Instagram account",
           handle: me.username ?? null,
           avatarUrl: me.profile_picture_url ?? null,
-          extra: { igUserId: userId, ...(me.id ? { igScopedId: me.id } : {}) },
+          extra: {
+            igUserId: userId,
+            ...(me.id ? { igScopedId: me.id } : {}),
+            // Stories need a business account; checked again at publish time when it isn't one.
+            ...(me.account_type ? { igAccountType: me.account_type } : {}),
+          },
         },
       },
     ];
@@ -505,12 +556,13 @@ export const instagramAdapter: PlatformAdapter = {
   async publish(account, input) {
     let plan: IgPublishPlan;
     try {
-      plan = planInstagramPublish(input.text, input.media);
+      plan = planInstagramPublish(input.text, input.media, input.format ?? "post");
     } catch (err) {
       throw asError(err);
     }
     const userId = igUserId(account);
     const token = account.accessToken;
+    if (plan.kind === "story") await assertCanPublishStories(account);
 
     const creationId = await buildContainer(token, userId, plan);
     const published = await graphPost<{ id?: string }>(

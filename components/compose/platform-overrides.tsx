@@ -5,16 +5,19 @@ import { useState } from "react";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
+import { formatOf, formatRule } from "@/lib/posts/formats";
 import { hasOwnText, issuesFor, textStatus, titleStatus, type ValidationIssue } from "@/lib/posts/validate";
 import type { Platform, PlatformContent, Post } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CharCounter } from "./char-counter";
+import { FormatPicker } from "./format-picker";
 
 type Privacy = NonNullable<PlatformContent["privacy"]>;
 
 /**
- * Per-platform tweaks: custom text for any platform, plus YouTube's title
- * and privacy. Every account of a platform gets that platform's version.
+ * Per-platform tweaks: the format (feed post, Reel, Story, Short), custom
+ * text for any platform, plus YouTube's title and privacy. Every account of
+ * a platform gets that platform's version.
  */
 export function PlatformOverrides({
   platforms,
@@ -41,6 +44,7 @@ export function PlatformOverrides({
       <Tabs.List aria-label="Customize per platform" className="flex gap-1 overflow-x-auto border-b border-line">
         {platforms.map((p) => {
           const problems = issuesFor(issues, p).length;
+          const format = formatRule(p, formatOf(overrides, p));
           return (
             <Tabs.Trigger
               key={p}
@@ -53,7 +57,8 @@ export function PlatformOverrides({
             >
               <PlatformIcon platform={p} size={16} />
               {PLATFORM_INFO[p].name}
-              {hasOwnText(draft, p) ? <span className="text-xs text-ink-2">(custom)</span> : null}
+              {format.format !== "post" ? <span className="rounded-full bg-surface-2 px-1.5 text-[11px] font-medium text-ink-2">{format.label}</span> : null}
+              {format.showsText && hasOwnText(draft, p) ? <span className="text-xs text-ink-2">(custom)</span> : null}
               {problems > 0 ? (
                 <span className="rounded-full bg-bad-soft px-1.5 text-[11px] font-semibold text-bad">
                   {problems}
@@ -71,8 +76,10 @@ export function PlatformOverrides({
         const status = textStatus(draft, p);
         const title = titleStatus(draft, p);
         const titleIssue = issuesFor(issues, p, "title")[0];
+        const format = formatRule(p, formatOf(overrides, p));
         return (
           <Tabs.Content key={p} value={p} className="flex flex-col gap-4 focus-visible:outline-none">
+            <FormatPicker platform={p} value={format.format} onChange={(next) => onChange(p, { format: next })} />
             {title ? (
               <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
                 <Field
@@ -103,24 +110,30 @@ export function PlatformOverrides({
                 </Field>
               </div>
             ) : null}
-            <Field
-              label={`${info.name} ${p === "youtube" ? "description" : "text"} (optional)`}
-              htmlFor={`text-${p}`}
-              hint={
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <CharCounter status={status} />
-                  <span>{hasOwnText(draft, p) ? `Only ${info.name} gets this text.` : "Empty: uses the shared text."}</span>
-                </span>
-              }
-            >
-              <Textarea
-                id={`text-${p}`}
-                value={own.text ?? ""}
-                onChange={(e) => onChange(p, { text: e.target.value })}
-                placeholder={text.trim() ? text : `Text just for ${info.name}`}
-                rows={4}
-              />
-            </Field>
+            {format.showsText ? (
+              <Field
+                label={`${info.name} ${p === "youtube" ? "description" : "text"} (optional)`}
+                htmlFor={`text-${p}`}
+                hint={
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <CharCounter status={status} />
+                    <span>{hasOwnText(draft, p) ? `Only ${info.name} gets this text.` : "Empty: uses the shared text."}</span>
+                  </span>
+                }
+              >
+                <Textarea
+                  id={`text-${p}`}
+                  value={own.text ?? ""}
+                  onChange={(e) => onChange(p, { text: e.target.value })}
+                  placeholder={text.trim() ? text : `Text just for ${info.name}`}
+                  rows={4}
+                />
+              </Field>
+            ) : (
+              <p className="rounded-lg border border-dashed border-line px-3 py-2.5 text-sm text-ink-2">
+                {info.name} Stories have no caption, so there&apos;s no {info.name} text to write here.
+              </p>
+            )}
           </Tabs.Content>
         );
       })}

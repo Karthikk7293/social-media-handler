@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { MediaItem } from "../lib/types.ts";
 import {
   FB_PAGE_METRICS,
+  IG_STORY_BUSINESS_ONLY,
   absoluteFacebookUrl,
   chunkRange,
   cleanInstagramCode,
@@ -15,6 +16,8 @@ import {
   fbDailyMetrics,
   fbPostStatsByDay,
   fbPostToTopPost,
+  fbStoryRequests,
+  fbVideoUploadState,
   fillTrailingDays,
   firstUrl,
   followersOn,
@@ -23,7 +26,11 @@ import {
   igMediaToTopPost,
   indexInsights,
   insightNumber,
+  instagramContainerParams,
   instagramVideoUrl,
+  isInstagramBusiness,
+  isNotBusinessError,
+  isRuploadUrl,
   messagingErrorMessage,
   parseInstagramCodeResponse,
   planFacebookPublish,
@@ -558,6 +565,114 @@ describe("publish planning", () => {
     assert.throws(() => planFacebookPublish("   ", []), /needs text/);
     assert.throws(() => planFacebookPublish("Mixed", [img(1), vid]), /not both/);
     assert.throws(() => planFacebookPublish("Two videos", [vid, vid]), /only one video/);
+  });
+
+  it("keeps today's plans when no format is given (posts saved before formats existed)", () => {
+    assert.deepEqual(planInstagramPublish("Clip", [vid]), planInstagramPublish("Clip", [vid], "post"));
+    assert.deepEqual(planInstagramPublish("Set", [img(1), img(2)]), planInstagramPublish("Set", [img(1), img(2)], "post"));
+    assert.deepEqual(planFacebookPublish("One", [img(1)]), planFacebookPublish("One", [img(1)], "post"));
+    // The container requests are the ones the adapter sent before.
+    assert.deepEqual(instagramContainerParams({ kind: "image", caption: "", imageUrl: "u" }), { image_url: "u", caption: undefined });
+    assert.deepEqual(instagramContainerParams({ kind: "reel", caption: "Clip", videoUrl: "v" }), {
+      media_type: "REELS",
+      video_url: "v",
+      caption: "Clip",
+      share_to_feed: true,
+    });
+  });
+
+  it("plans an explicit Instagram Reel from exactly one video", () => {
+    assert.deepEqual(planInstagramPublish(" Clip ", [vid], "reel"), { kind: "reel", caption: "Clip", videoUrl: vid.url });
+    assert.throws(() => planInstagramPublish("Photo", [img(1)], "reel"), /Instagram Reel takes a video, not a photo/);
+    assert.throws(() => planInstagramPublish("Two", [vid, vid], "reel"), /exactly one video/);
+    assert.throws(() => planInstagramPublish("x".repeat(2201), [vid], "reel"), /2200/);
+  });
+
+  it("plans Instagram Stories without a caption, images as JPEG", () => {
+    const photo = planInstagramPublish("Ignored text", [img(1)], "story");
+    assert.deepEqual(photo, {
+      kind: "story",
+      mediaType: "image",
+      url: "https://res.cloudinary.com/demo/image/upload/f_jpg,q_auto/v1/p1.jpg",
+    });
+    assert.ok(photo.kind === "story");
+    assert.deepEqual(instagramContainerParams(photo), {
+      media_type: "STORIES",
+      image_url: "https://res.cloudinary.com/demo/image/upload/f_jpg,q_auto/v1/p1.jpg",
+    });
+
+    const mov = media("video", "https://res.cloudinary.com/demo/video/upload/v1/clip.webm", "webm");
+    const clip = planInstagramPublish("", [mov], "story");
+    assert.ok(clip.kind === "story");
+    assert.deepEqual(instagramContainerParams(clip), {
+      media_type: "STORIES",
+      video_url: "https://res.cloudinary.com/demo/video/upload/f_mp4/v1/clip.mp4",
+    });
+    // A caption longer than Instagram's limit doesn't matter: Stories don't send it.
+    assert.equal(planInstagramPublish("x".repeat(5000), [img(1)], "story").kind, "story");
+  });
+
+  it("refuses Instagram Stories Instagram can't take", () => {
+    assert.throws(() => planInstagramPublish("", [], "story"), /Instagram Story needs one photo or one video/);
+    assert.throws(() => planInstagramPublish("", [img(1), img(2)], "story"), /exactly one photo or one video/);
+    const long = { ...vid, durationSec: 75 };
+    assert.throws(() => planInstagramPublish("", [long], "story"), /up to 60 seconds; this one is 75 seconds/);
+  });
+
+  it("knows which Instagram accounts can publish Stories", () => {
+    assert.equal(isInstagramBusiness("BUSINESS"), true);
+    assert.equal(isInstagramBusiness("Business"), true);
+    assert.equal(isInstagramBusiness("MEDIA_CREATOR"), false);
+    assert.equal(isInstagramBusiness("Media_Creator"), false);
+    assert.equal(isInstagramBusiness(undefined), null);
+    assert.equal(isInstagramBusiness("SOMETHING_NEW"), null);
+    assert.equal(isNotBusinessError("(#10) The user is not an Instagram Business"), true);
+    assert.equal(isNotBusinessError("Invalid parameter"), false);
+    assert.match(IG_STORY_BUSINESS_ONLY, /^Instagram only lets business accounts publish Stories through its API\./);
+  });
+
+  it("plans Facebook photo and video stories", () => {
+    assert.deepEqual(planFacebookPublish("Ignored", [img(1)], "story"), {
+      kind: "photo-story",
+      url: "https://res.cloudinary.com/demo/image/upload/f_jpg,q_auto/v1/p1.jpg",
+    });
+    assert.deepEqual(planFacebookPublish("", [{ ...vid, durationSec: 60 }], "story"), { kind: "video-story", url: vid.url });
+    assert.throws(() => planFacebookPublish("", [{ ...vid, durationSec: 61 }], "story"), /Facebook Story videos can be up to 60 seconds/);
+    assert.throws(() => planFacebookPublish("", [img(1), vid], "story"), /exactly one photo or one video/);
+    assert.throws(() => planFacebookPublish("Words only", [], "story"), /Facebook Story needs one photo or one video/);
+  });
+
+  it("builds the Page Stories API requests", () => {
+    assert.deepEqual(fbStoryRequests.photoUpload("https://cdn/p.jpg"), { url: "https://cdn/p.jpg", published: false });
+    assert.deepEqual(fbStoryRequests.photoStory("123"), { photo_id: "123" });
+    assert.deepEqual(fbStoryRequests.videoStart(), { upload_phase: "start" });
+    assert.deepEqual(fbStoryRequests.hostedUploadHeaders("tok", "https://cdn/v.mp4"), { Authorization: "OAuth tok", file_url: "https://cdn/v.mp4" });
+    assert.deepEqual(fbStoryRequests.videoFinish("987"), { upload_phase: "finish", video_id: "987" });
+  });
+
+  it("only sends the Page token to Meta's upload host", () => {
+    assert.equal(isRuploadUrl("https://rupload.facebook.com/video-upload/v26.0/987"), true);
+    assert.equal(isRuploadUrl("http://rupload.facebook.com/video-upload/v26.0/987"), false);
+    assert.equal(isRuploadUrl("https://rupload.facebook.com.evil.example/x"), false);
+    assert.equal(isRuploadUrl("https://evil.example/rupload.facebook.com"), false);
+    assert.equal(isRuploadUrl(undefined), false);
+  });
+
+  it("reads where a story video upload stands", () => {
+    assert.deepEqual(fbVideoUploadState({ status: { video_status: "upload_complete", uploading_phase: { status: "complete" } } }), {
+      state: "uploaded",
+      error: null,
+    });
+    assert.deepEqual(fbVideoUploadState({ status: { video_status: "uploading", uploading_phase: { status: "in_progress" } } }), {
+      state: "pending",
+      error: null,
+    });
+    assert.deepEqual(fbVideoUploadState(null), { state: "pending", error: null });
+    assert.deepEqual(
+      fbVideoUploadState({ status: { video_status: "error", processing_phase: { status: "error", error: { message: "Unsupported codec" } } } }),
+      { state: "error", error: "Unsupported codec" },
+    );
+    assert.deepEqual(fbVideoUploadState({ status: { video_status: "expired" } }), { state: "error", error: "the upload expired" });
   });
 
   it("finds links and absolutizes permalinks", () => {

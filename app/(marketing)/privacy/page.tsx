@@ -1,0 +1,309 @@
+import Link from "next/link";
+import { ContactLink } from "@/components/marketing/legal/contact";
+import { LegalDocument, type LegalSection } from "@/components/marketing/legal/legal-document";
+import { publicPageMetadata } from "@/components/marketing/legal/page-metadata";
+import { SITE_NAME, legalInfo } from "@/lib/site";
+
+export const metadata = publicPageMetadata({
+  title: "Privacy policy",
+  description: `What ${SITE_NAME} collects, how it's used, who processes it, the YouTube API Services disclosure, and how to have your data deleted.`,
+  path: "/privacy",
+});
+
+export default function PrivacyPage() {
+  const info = legalInfo();
+  const { operator } = info;
+
+  const sections: LegalSection[] = [
+    {
+      id: "who",
+      title: "Who we are",
+      body: (
+        <p>
+          {SITE_NAME} is run by {operator}, who is responsible for your personal data under this policy. To reach us,{" "}
+          <ContactLink info={info} />.
+        </p>
+      ),
+    },
+    {
+      id: "collect",
+      title: "What we collect",
+      body: (
+        <dl>
+          <dt>Your sign-in details</dt>
+          <dd>When you sign in with Google, we receive your name and email address, and use them to check that you&apos;re allowed in.</dd>
+
+          <dt>Connected accounts</dt>
+          <dd>
+            For each Instagram, Facebook, YouTube or X account you connect: its profile details (name, handle, profile picture
+            and the platform&apos;s ID for it), the permissions you granted, and the OAuth tokens the platform issues. Tokens are
+            encrypted with AES-256-GCM before they&apos;re stored.
+          </dd>
+
+          <dt>Posts, media and schedules</dt>
+          <dd>
+            The posts you write, the images and videos you upload, the accounts and times you schedule them for, and the result
+            of each publish.
+          </dd>
+
+          <dt>Analytics</dt>
+          <dd>
+            Figures fetched from the platforms, such as followers, views, reach, engagement and top posts, stored day by day for
+            each connected account.
+          </dd>
+
+          <dt>Inbox</dt>
+          <dd>
+            Comments, messages and mentions are fetched from the platforms when you open the inbox, and aren&apos;t stored. We
+            store only which items you&apos;ve read or replied to. Replies you write are sent to the platform.
+          </dd>
+
+          <dt>The early-access form</dt>
+          <dd>
+            If you join the list: your name, email address, company (if you give one), how many accounts you manage and the plan
+            you picked. To limit abuse, we also keep a salted SHA-256 hash of your IP address for one hour. The IP address itself
+            isn&apos;t stored.
+          </dd>
+
+          <dt>Cookies</dt>
+          <dd>
+            Only two, both httpOnly: a session cookie that keeps you signed in (for up to 30 days, or until you sign out), and a
+            short-lived cookie that protects the sign-in and account-connection steps and expires after 10 minutes. There are no
+            advertising or tracking cookies.
+          </dd>
+
+          <dt>Request logs</dt>
+          <dd>Our hosting provider keeps short-term request logs, which can include IP addresses, for security and troubleshooting.</dd>
+        </dl>
+      ),
+    },
+    {
+      id: "use",
+      title: "How we use it",
+      body: (
+        <>
+          <p>Only to provide the features you use:</p>
+          <ul>
+            <li>to sign you in and keep the workspace private;</li>
+            <li>to publish what you write and schedule, to the accounts you choose;</li>
+            <li>to show your analytics, reports and inbox, and to send the replies you write;</li>
+            <li>to keep the service secure and prevent abuse; and</li>
+            <li>for the early-access list, to email you about your account.</li>
+          </ul>
+          <p>
+            <strong>We don&apos;t sell your data, share it for advertising, or show ads.</strong>
+          </p>
+          <p>
+            Where the GDPR applies, we rely on providing the service you asked for (our contract with you), our legitimate
+            interest in keeping it secure, and your consent where we ask for it, such as when you connect an account.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "processors",
+      title: "Service providers and platforms",
+      body: (
+        <>
+          <p>We use these providers to run the service, and share data with them only for that:</p>
+          <ul>
+            <li>
+              <strong>Vercel</strong>: hosting the app.
+            </li>
+            <li>
+              <strong>MongoDB Atlas</strong>: the database (connected accounts and their encrypted tokens, posts, analytics, inbox
+              read markers and the early-access list).
+            </li>
+            <li>
+              <strong>Cloudinary</strong>: storing and processing the images and videos you upload.
+            </li>
+            <li>
+              <strong>Upstash</strong>: triggering scheduled posts on time. It receives a post&apos;s ID and time, not its content.
+            </li>
+          </ul>
+          <p>
+            The platforms you connect, <strong>Google and YouTube</strong>, <strong>Meta</strong> (Instagram and Facebook) and{" "}
+            <strong>X</strong>, receive what you publish and the replies you send, and we receive data from their APIs. Their own
+            privacy policies apply to what they do with it: <a href="https://policies.google.com/privacy">Google</a>,{" "}
+            <a href="https://www.facebook.com/privacy/policy/">Meta</a> and <a href="https://x.com/privacy">X</a>.
+          </p>
+          <p>We may also disclose data when the law requires it.</p>
+        </>
+      ),
+    },
+    {
+      id: "youtube",
+      title: "YouTube API Services",
+      body: (
+        <>
+          <p>
+            {SITE_NAME} uses YouTube API Services. When you connect a YouTube channel, the app accesses your channel&apos;s
+            profile details, channel and video statistics, the comments on your videos (so you can read and reply to them), and
+            the ability to upload the videos you choose. This data is used only for those features, stored as described in this
+            policy, and shared only with the providers listed above.
+          </p>
+          <ul>
+            <li>
+              By using the YouTube features, you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.
+            </li>
+            <li>
+              The <a href="https://policies.google.com/privacy">Google Privacy Policy</a> describes how Google handles your data.
+            </li>
+            <li>
+              You can revoke the app&apos;s access to your Google account at any time on the{" "}
+              <a href="https://security.google.com/settings/security/permissions">Google security settings page</a>. Disconnecting
+              the channel in the app also deletes its tokens and stored analytics.
+            </li>
+          </ul>
+          <p>The app stores the cookies described under &ldquo;What we collect&rdquo; on your device.</p>
+        </>
+      ),
+    },
+    {
+      id: "google-limited-use",
+      title: "Google user data and Limited Use",
+      body: (
+        <>
+          <p>
+            {SITE_NAME}&apos;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
+            <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+            including the Limited Use requirements.
+          </p>
+          <p>
+            In practice: Google user data is used only for sign-in and the YouTube features you use. It isn&apos;t transferred to
+            others except as needed to provide those features, to comply with the law, or as part of a merger or acquisition. It
+            isn&apos;t used for advertising, and people don&apos;t read it unless you agree, it&apos;s needed for security, or the law
+            requires it.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "retention",
+      title: "Retention and deletion",
+      body: (
+        <>
+          <ul>
+            <li>
+              <strong>Connected accounts</strong> (profile details and tokens): until you disconnect the account. Its stored
+              analytics are deleted at the same time.
+            </li>
+            <li>
+              <strong>Posts and schedules</strong>: until you delete them, or ask us to delete your data.
+            </li>
+            <li>
+              <strong>Uploaded media</strong>: kept in our media storage until we delete it at your request.
+            </li>
+            <li>
+              <strong>Inbox read markers</strong>: until you ask us to delete your data.
+            </li>
+            <li>
+              <strong>Early-access sign-ups</strong>: until you ask us to remove you, or until we no longer need them to contact
+              you about access.
+            </li>
+            <li>
+              <strong>Hashed IP addresses</strong> from the sign-up form: deleted automatically after an hour.
+            </li>
+          </ul>
+          <p>
+            Copies in backups may remain for a limited time until those backups expire.{" "}
+            <Link href="/data-deletion">Data deletion</Link> explains how to remove your data yourself or ask us to.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "security",
+      title: "Security",
+      body: (
+        <p>
+          Platform tokens are encrypted with AES-256-GCM before they&apos;re stored. Sign-in is with Google and limited to allowed
+          email addresses, session cookies are httpOnly, and the app is served over HTTPS. No system is perfectly secure; if a
+          breach affects your data, we&apos;ll tell you as the law requires.
+        </p>
+      ),
+    },
+    {
+      id: "rights",
+      title: "Your rights",
+      body: (
+        <>
+          <p>
+            You can ask us for access to your personal data, and to correct or delete it. You can withdraw a consent you gave at
+            any time, for example by disconnecting an account.
+          </p>
+          <p>Depending on where you live, the law may give you more rights:</p>
+          <ul>
+            <li>
+              In India, under the Digital Personal Data Protection Act, 2023: to get information about your data and how it&apos;s
+              processed, to have it corrected, completed, updated or erased, to have grievances addressed, and to nominate someone
+              to exercise your rights.
+            </li>
+            <li>
+              In the EU and UK, under the GDPR: access, rectification, erasure, restriction, data portability and objection, and
+              the right to complain to your local data protection authority.
+            </li>
+          </ul>
+          <p>
+            To use any of these rights, <ContactLink info={info} />. We&apos;ll reply within 30 days, or sooner where the law
+            requires.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "children",
+      title: "Children",
+      body: (
+        <p>
+          The service isn&apos;t meant for anyone under 18, and we don&apos;t knowingly collect their data. If you think a child has
+          given us personal data, contact us and we&apos;ll delete it.
+        </p>
+      ),
+    },
+    {
+      id: "transfers",
+      title: "International transfers",
+      body: (
+        <p>
+          Our providers may store and process data outside your country, for example in the United States. Where the law
+          requires it, these transfers rely on appropriate safeguards, such as the providers&apos; standard contractual clauses.
+        </p>
+      ),
+    },
+    {
+      id: "changes",
+      title: "Changes to this policy",
+      body: (
+        <p>
+          We&apos;ll update this policy when what we collect or how we use it changes. We&apos;ll change the effective date at the
+          top, and for important changes we&apos;ll tell you in the app or by email before they take effect.
+        </p>
+      ),
+    },
+    {
+      id: "contact",
+      title: "Contact",
+      body: (
+        <p>
+          For questions about this policy, requests about your data, or a grievance, <ContactLink info={info} />. {operator} is
+          responsible for the data described here.
+        </p>
+      ),
+    },
+  ];
+
+  return (
+    <LegalDocument
+      title="Privacy policy"
+      path="/privacy"
+      intro={
+        <p>
+          What {SITE_NAME} collects, why, who processes it, and how to have it deleted. In short: we collect what&apos;s needed to
+          run the features you use, we encrypt your platform tokens, and we never sell your data or use it for advertising.
+        </p>
+      }
+      sections={sections}
+    />
+  );
+}

@@ -34,5 +34,6 @@ export const config = {
     "/inbox/:path*",
     "/accounts/:path*",
     "/settings/:path*",
+    "/signups/:path*",
   ],
 };

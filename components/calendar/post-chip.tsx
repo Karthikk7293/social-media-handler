@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { DragEvent } from "react";
+import { FormatBadges, formatsText } from "@/components/posts/format-badge";
 import { formatLocal } from "@/components/posts/local-time";
 import { StatusBadge, statusLabel } from "@/components/posts/status-badge";
 import { PlatformIcon } from "@/components/ui/platform-icon";
@@ -67,7 +68,8 @@ export function PostChip({
   const movable = isMovable(post);
   const targets = postTargets(post, accounts);
   const to = targetsText(post.platforms, targets);
-  const label = `${time}, ${statusLabel(post.status)}, to ${to}: ${excerpt.length > 120 ? `${excerpt.slice(0, 117)}...` : excerpt}`;
+  const formats = formatsText(post);
+  const label = `${time}, ${statusLabel(post.status)}${formats ? `, ${formats}` : ""}, to ${to}: ${excerpt.length > 120 ? `${excerpt.slice(0, 117)}...` : excerpt}`;
   const title = `To ${to}${movable && variant === "grid" ? ". Open it, or drag it to another day." : ""}`;
 
   const handleDragStart = (e: DragEvent<HTMLAnchorElement>) => {
@@ -116,8 +118,10 @@ export function PostChip({
         <span className={cn("tabular font-semibold text-ink", variant === "grid" ? "text-[11px]" : "text-sm")}>{time}</span>
         {icons}
       </span>
-      <span className={cn("flex", variant === "grid" ? "mt-1" : "mt-1.5")}>
+      <span className={cn("flex flex-wrap items-center gap-1", variant === "grid" ? "mt-1" : "mt-1.5")}>
         <StatusBadge status={post.status} compact={variant === "grid"} />
+        {/* The link's aria-label already names the formats. */}
+        <FormatBadges post={post} compact={variant === "grid"} />
       </span>
       <span
         className={cn(

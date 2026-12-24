@@ -195,7 +195,7 @@ export default async function SetupPage() {
       links: [{ label: "Vercel cron docs", href: "https://vercel.com/docs/cron-jobs" }],
     },
     platformService("instagram", {
-      unlocks: "Instagram analytics, comments and DMs, and publishing photos, carousels and reels. Needs a professional (business or creator) account.",
+      unlocks: "Instagram analytics, comments and DMs, and publishing photos, carousels, Reels and Stories (Stories need a business account). Needs a professional (business or creator) account.",
       cost: "Free",
       steps: [
         <>
@@ -310,7 +310,7 @@ export default async function SetupPage() {
           const presence = envPresence(s.env);
           const optional = envPresence(s.optionalEnv ?? []);
           return (
-            <li key={s.id}>
+            <li key={s.id} id={s.id}>
               <Card className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
@@ -367,7 +367,7 @@ export default async function SetupPage() {
                         </a>
                       ))}
                       {s.icon ? (
-                        <Link href="/accounts" className="text-sm text-accent-text hover:underline">
+                        <Link href="/accounts?connect=1" className="text-sm text-accent-text hover:underline">
                           Connect on the Accounts page
                         </Link>
                       ) : null}

@@ -7,6 +7,7 @@ import { postTargets, type TargetLabel } from "@/lib/posts/targets";
 import { effectiveText } from "@/lib/posts/validate";
 import type { Post } from "@/lib/types";
 import { AccountChips, formatHandle, type AccountLabel } from "./account-chips";
+import { FormatBadges } from "./format-badge";
 import { LocalTime } from "./local-time";
 import { MediaThumb } from "./media-thumb";
 import { PostActions } from "./post-actions";
@@ -151,6 +152,7 @@ export function PostRow({ post, accounts }: { post: Post; accounts: readonly Acc
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <StatusBadge status={post.status} />
+            <FormatBadges post={post} />
             <p className="text-xs text-ink-2">
               <TimeLine post={post} />
             </p>

@@ -5,8 +5,9 @@
  * No network, no `server-only`, no `next/*`, no `@/` alias, relative `.ts`
  * imports only, so `node --test` can import this file directly.
  */
-import type { AccountId, DailyMetric, DateKey, InboxItem, InboxReply, MediaItem, Platform, TopPost } from "../types.ts";
+import type { AccountId, DailyMetric, DateKey, InboxItem, InboxReply, MediaItem, Platform, PostFormat, TopPost } from "../types.ts";
 import { addDays, daysBetween } from "../range.ts";
+import { formatMediaProblems } from "../posts/formats.ts";
 import { PLATFORM_INFO } from "./meta.ts";
 
 // ---------------------------------------------------------------------------
@@ -671,22 +672,45 @@ export function instagramVideoUrl(item: MediaItem): string {
 export type IgPublishPlan =
   | { kind: "image"; caption: string; imageUrl: string }
   | { kind: "reel"; caption: string; videoUrl: string }
-  | { kind: "carousel"; caption: string; children: { type: "image" | "video"; url: string }[] };
+  | { kind: "carousel"; caption: string; children: { type: "image" | "video"; url: string }[] }
+  | { kind: "story"; mediaType: "image" | "video"; url: string };
+
+/** Throws the first format problem (Reel, Story) as a readable Error. */
+function assertFormatMedia(platform: Platform, format: PostFormat, media: MediaItem[]): void {
+  const [problem] = formatMediaProblems(platform, format, media);
+  if (problem) throw new Error(problem);
+}
 
 /**
- * How an Instagram post goes out: one image, one reel, or a carousel of
- * 2-10 items. Throws a readable Error when Instagram can't take the post.
+ * How an Instagram post goes out: one image, one reel, a carousel of 2-10
+ * items, or a story (one image or video, no caption). `format` "post" (the
+ * default) keeps the original behaviour: a single video goes out as a reel.
+ * Throws a readable Error when Instagram can't take the post.
  */
-export function planInstagramPublish(text: string, media: MediaItem[]): IgPublishPlan {
+export function planInstagramPublish(text: string, media: MediaItem[], format: PostFormat = "post"): IgPublishPlan {
   const info = PLATFORM_INFO.instagram;
+  const urlFor = (item: MediaItem) => (item.type === "image" ? cloudinaryJpegUrl(item.url) : instagramVideoUrl(item));
+
+  if (format === "story") {
+    // Stories have no caption, so the text isn't checked or sent.
+    assertFormatMedia("instagram", "story", media);
+    const [item] = media;
+    return { kind: "story", mediaType: item.type, url: urlFor(item) };
+  }
+
   const caption = text.trim();
   if ([...caption].length > info.textLimit) {
     throw new Error(`Instagram captions can be at most ${info.textLimit} characters.`);
   }
+
+  if (format === "reel") {
+    assertFormatMedia("instagram", "reel", media);
+    return { kind: "reel", caption, videoUrl: urlFor(media[0]) };
+  }
+
   if (media.length === 0) throw new Error("Instagram posts need at least one photo or video; text-only posts aren't possible.");
   if (media.length > info.maxImages) throw new Error(`Instagram carousels can have at most ${info.maxImages} items.`);
 
-  const urlFor = (item: MediaItem) => (item.type === "image" ? cloudinaryJpegUrl(item.url) : instagramVideoUrl(item));
   if (media.length === 1) {
     const [item] = media;
     return item.type === "video"
@@ -696,18 +720,75 @@ export function planInstagramPublish(text: string, media: MediaItem[]): IgPublis
   return { kind: "carousel", caption, children: media.map((item) => ({ type: item.type, url: urlFor(item) })) };
 }
 
+/** Form fields for one `POST /{ig-user-id}/media` container call. */
+export type IgContainerParams = Record<string, string | boolean | undefined>;
+
+/**
+ * The container request for a single-container plan (everything but a
+ * carousel, which needs one container per item first):
+ * - image: `image_url` + caption
+ * - reel: `media_type=REELS` + `video_url` + caption, also shared to the feed
+ * - story: `media_type=STORIES` + `image_url` or `video_url`, no caption
+ * https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+ */
+export function instagramContainerParams(plan: Exclude<IgPublishPlan, { kind: "carousel" }>): IgContainerParams {
+  switch (plan.kind) {
+    case "image":
+      return { image_url: plan.imageUrl, caption: plan.caption || undefined };
+    case "reel":
+      return { media_type: "REELS", video_url: plan.videoUrl, caption: plan.caption || undefined, share_to_feed: true };
+    case "story":
+      return plan.mediaType === "image"
+        ? { media_type: "STORIES", image_url: plan.url }
+        : { media_type: "STORIES", video_url: plan.url };
+  }
+}
+
+/** Shown when a creator (non-business) account tries to publish a Story. */
+export const IG_STORY_BUSINESS_ONLY =
+  "Instagram only lets business accounts publish Stories through its API. Switch this account to a business account in Instagram's settings.";
+
+/**
+ * Whether an Instagram account is a business account, from `account_type`
+ * on Instagram Login's `/me` ("BUSINESS" or "MEDIA_CREATOR"; the docs write
+ * them as "Business" and "Media_Creator"). null when unknown.
+ */
+export function isInstagramBusiness(accountType: string | null | undefined): boolean | null {
+  const type = accountType?.trim().toUpperCase();
+  if (!type) return null;
+  if (type === "BUSINESS") return true;
+  if (type === "MEDIA_CREATOR" || type === "CREATOR" || type === "PERSONAL") return false;
+  return null;
+}
+
+/** Meta's answer when a creator account creates a Story container: "(#10) The user is not an Instagram Business". */
+export function isNotBusinessError(message: string): boolean {
+  return /\bnot an? instagram business\b/i.test(message);
+}
+
 export type FbPublishPlan =
   | { kind: "text"; message: string; link: string | null }
   | { kind: "photo"; caption: string; url: string }
   | { kind: "photos"; message: string; urls: string[] }
-  | { kind: "video"; description: string; url: string };
+  | { kind: "video"; description: string; url: string }
+  | { kind: "photo-story"; url: string }
+  | { kind: "video-story"; url: string };
 
 /**
  * How a Facebook Page post goes out: text (with its first link previewed),
- * one photo, a multi-photo post, or one video.
+ * one photo, a multi-photo post, one video, or a photo or video story (no
+ * text; video at most 60 seconds).
  */
-export function planFacebookPublish(text: string, media: MediaItem[]): FbPublishPlan {
+export function planFacebookPublish(text: string, media: MediaItem[], format: PostFormat = "post"): FbPublishPlan {
   const info = PLATFORM_INFO.facebook;
+
+  if (format === "story") {
+    assertFormatMedia("facebook", "story", media);
+    const [item] = media;
+    // Stories take JPEG/PNG/BMP/GIF/TIFF; ask Cloudinary for a JPEG so WebP uploads work too.
+    return item.type === "image" ? { kind: "photo-story", url: cloudinaryJpegUrl(item.url) } : { kind: "video-story", url: item.url };
+  }
+
   const message = text.trim();
   if ([...message].length > info.textLimit) throw new Error(`Facebook posts can be at most ${info.textLimit} characters.`);
   const videos = media.filter((m) => m.type === "video");
@@ -721,6 +802,55 @@ export function planFacebookPublish(text: string, media: MediaItem[]): FbPublish
   if (images.length > 1) return { kind: "photos", message, urls: images.map((m) => m.url) };
   if (!message) throw new Error("A Facebook post needs text, photos or a video.");
   return { kind: "text", message, link: firstUrl(message) };
+}
+
+/**
+ * The Page Stories API calls (https://developers.facebook.com/docs/page-stories-api):
+ * - photo: upload unpublished to `/{page-id}/photos`, then `/{page-id}/photo_stories` with its id;
+ * - video: `/{page-id}/video_stories` upload_phase=start, hand the hosted file
+ *   to the returned rupload.facebook.com URL (`file_url` header), then
+ *   upload_phase=finish with the video id.
+ */
+export const fbStoryRequests = {
+  photoUpload: (url: string) => ({ url, published: false }),
+  photoStory: (photoId: string) => ({ photo_id: photoId }),
+  videoStart: () => ({ upload_phase: "start" }),
+  /** Headers for the rupload call: the Page token goes in `Authorization: OAuth`, the file by URL. */
+  hostedUploadHeaders: (token: string, fileUrl: string): Record<string, string> => ({ Authorization: `OAuth ${token}`, file_url: fileUrl }),
+  videoFinish: (videoId: string) => ({ upload_phase: "finish", video_id: videoId }),
+};
+
+/** The upload URL gets the Page token in a header, so it must be Meta's rupload host. */
+export function isRuploadUrl(value: string | undefined | null): value is string {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "rupload.facebook.com";
+  } catch {
+    return false;
+  }
+}
+
+export interface RawFbVideoStatus {
+  status?: {
+    video_status?: string;
+    uploading_phase?: { status?: string; bytes_transfered?: number };
+    processing_phase?: { status?: string; error?: { message?: string } };
+  };
+}
+
+/** Where a video upload stands, from `GET /{video-id}?fields=status`. */
+export function fbVideoUploadState(raw: RawFbVideoStatus | null | undefined): { state: "uploaded" | "pending" | "error"; error: string | null } {
+  const status = raw?.status;
+  const video = status?.video_status?.toLowerCase();
+  const uploading = status?.uploading_phase?.status?.toLowerCase();
+  const processing = status?.processing_phase?.status?.toLowerCase();
+  if (video === "error" || video === "expired" || uploading === "error" || processing === "error") {
+    const detail = status?.processing_phase?.error?.message ?? (video === "expired" ? "the upload expired" : null);
+    return { state: "error", error: detail };
+  }
+  if (uploading === "complete" || video === "ready" || video === "processing" || video === "upload_complete") return { state: "uploaded", error: null };
+  return { state: "pending", error: null };
 }
 
 // ---------------------------------------------------------------------------

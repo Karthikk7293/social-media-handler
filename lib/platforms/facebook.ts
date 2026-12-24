@@ -3,7 +3,7 @@ import { config, flags } from "../env";
 import { addDays, dateKey } from "../range";
 import type { DateKey, InboxItem } from "../types";
 import { PlatformApiError, type ConnectResult, type PlatformAdapter, type PublishOutput, type StoredAccount } from "./adapter";
-import { withQuery } from "./http";
+import { requestJson, withQuery } from "./http";
 import {
   bestEffort,
   fbAuth,
@@ -19,6 +19,7 @@ import {
   isRequestRejected,
   mapLimit,
   optional,
+  sleep,
   type Query,
 } from "./meta-graph";
 import {
@@ -31,6 +32,9 @@ import {
   fbDailyMetrics,
   fbPostStatsByDay,
   fbPostToTopPost,
+  fbStoryRequests,
+  fbVideoUploadState,
+  isRuploadUrl,
   messagingErrorMessage,
   planFacebookPublish,
   rankTopPosts,
@@ -42,6 +46,7 @@ import {
   type FbPublishPlan,
   type RawFbComment,
   type RawFbPost,
+  type RawFbVideoStatus,
   type RawPage,
 } from "./meta-mapping";
 
@@ -50,6 +55,8 @@ import {
  * (graph.facebook.com). Each Page the user grants becomes its own connected
  * account with a Page access token; Page tokens made from a long-lived user
  * token don't expire. Docs: https://developers.facebook.com/documentation/pages-api
+ * Stories: https://developers.facebook.com/docs/page-stories-api (needs
+ * pages_manage_posts, pages_read_engagement and pages_show_list, all requested below).
  */
 
 const SCOPES = [
@@ -72,6 +79,8 @@ const INSIGHTS_CHUNK_DAYS = 90;
 const INSIGHTS_RETENTION_DAYS = 730;
 const MESSAGE_MAX_CHARS = 2000;
 const COMMENT_MAX_CHARS = 8000;
+/** How long to wait for Facebook to fetch a story video before finishing it anyway. */
+const STORY_UPLOAD_WAIT_MS = 60_000;
 
 const POST_STATS_FIELDS = "id,created_time,shares,reactions.limit(0).summary(true),comments.limit(0).summary(true)";
 const TOP_POST_FIELDS = `id,message,created_time,permalink_url,full_picture,shares,reactions.limit(0).summary(true),comments.limit(0).summary(true)`;
@@ -156,6 +165,93 @@ async function publishPlan(pageId: string, auth: Query, plan: FbPublishPlan): Pr
       if (!res?.id) throw new PlatformApiError("facebook", "Facebook didn't accept the video.");
       return { externalId: res.id, url: await permalinkOf(res.id, auth) };
     }
+    case "photo-story":
+      return publishPhotoStory(pageId, auth, plan.url);
+    case "video-story":
+      return publishVideoStory(pageId, auth, plan.url);
+  }
+}
+
+/** The story's link, from the Page's stories list (best effort: null when it isn't there yet). */
+async function storyOutput(postId: string, pageId: string, auth: Query): Promise<PublishOutput> {
+  const res = await bestEffort(
+    graphGet<{ data?: { post_id?: string | number; url?: string }[] }>("facebook", fbGraph(`${pageId}/stories`), {
+      ...auth,
+      fields: "post_id,url",
+      limit: 10,
+    }),
+    { data: [] },
+  );
+  const match = (res.data ?? []).find((story) => String(story.post_id) === postId);
+  return { externalId: postId, url: absoluteFacebookUrl(match?.url) };
+}
+
+/** Upload the photo unpublished, then publish it as a story. */
+async function publishPhotoStory(pageId: string, auth: Query, url: string): Promise<PublishOutput> {
+  const photo = await graphPost<{ id?: string }>("facebook", fbGraph(`${pageId}/photos`), { ...auth, ...fbStoryRequests.photoUpload(url) }, 60_000);
+  if (!photo?.id) throw new PlatformApiError("facebook", "Facebook didn't accept the story photo.");
+  const res = await graphPost<{ success?: boolean; post_id?: string | number }>(
+    "facebook",
+    fbGraph(`${pageId}/photo_stories`),
+    { ...auth, ...fbStoryRequests.photoStory(photo.id) },
+    60_000,
+  );
+  if (!res?.post_id) throw new PlatformApiError("facebook", "Facebook didn't confirm the story.");
+  return storyOutput(String(res.post_id), pageId, auth);
+}
+
+/**
+ * Start a video story upload, let Facebook fetch the hosted file through
+ * rupload.facebook.com, wait (bounded) until it has the bytes, then finish.
+ */
+async function publishVideoStory(pageId: string, auth: Query, fileUrl: string): Promise<PublishOutput> {
+  const start = await graphPost<{ video_id?: string; upload_url?: string }>(
+    "facebook",
+    fbGraph(`${pageId}/video_stories`),
+    { ...auth, ...fbStoryRequests.videoStart() },
+  );
+  const videoId = start?.video_id;
+  if (!videoId) throw new PlatformApiError("facebook", "Facebook didn't start the story upload.");
+  // The Page token goes to this URL in a header, so it must be Meta's upload host.
+  if (!isRuploadUrl(start.upload_url)) throw new PlatformApiError("facebook", "Facebook didn't return an upload address for the story.");
+
+  const token = typeof auth.access_token === "string" ? auth.access_token : "";
+  const uploaded = await requestJson<{ success?: boolean }>("facebook", start.upload_url, {
+    method: "POST",
+    headers: fbStoryRequests.hostedUploadHeaders(token, fileUrl),
+    timeoutMs: 120_000,
+  });
+  if (uploaded && uploaded.success === false) throw new PlatformApiError("facebook", "Facebook couldn't fetch the story video.");
+
+  await waitForStoryUpload(videoId, auth);
+
+  const res = await graphPost<{ success?: boolean; post_id?: string | number }>(
+    "facebook",
+    fbGraph(`${pageId}/video_stories`),
+    { ...auth, ...fbStoryRequests.videoFinish(videoId) },
+    60_000,
+  );
+  if (!res?.post_id) throw new PlatformApiError("facebook", "Facebook didn't confirm the story.");
+  return storyOutput(String(res.post_id), pageId, auth);
+}
+
+/** Polls the video's upload status; stops on an error, or quietly after the wait so finish can decide. */
+async function waitForStoryUpload(videoId: string, auth: Query): Promise<void> {
+  const deadline = Date.now() + STORY_UPLOAD_WAIT_MS;
+  let delay = 1_500;
+  for (;;) {
+    const raw = await bestEffort(graphGet<RawFbVideoStatus>("facebook", fbGraph(videoId), { ...auth, fields: "status" }), null);
+    const { state, error } = fbVideoUploadState(raw);
+    if (state === "uploaded") return;
+    if (state === "error") {
+      throw new PlatformApiError(
+        "facebook",
+        `Facebook couldn't use the story video${error ? ` (${error})` : ""}. Story videos must be MP4, 3 to 60 seconds; 9:16 at 1080×1920 works best.`,
+      );
+    }
+    if (Date.now() + delay > deadline) return;
+    await sleep(delay);
+    delay = Math.min(Math.round(delay * 1.5), 5_000);
   }
 }
 
@@ -419,7 +515,7 @@ export const facebookAdapter: PlatformAdapter = {
   async publish(account, input) {
     let plan: FbPublishPlan;
     try {
-      plan = planFacebookPublish(input.text, input.media);
+      plan = planFacebookPublish(input.text, input.media, input.format ?? "post");
     } catch (err) {
       throw asError(err);
     }

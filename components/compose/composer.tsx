@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CircleAlert, Save, Send } from "lucide-react";
+import { CalendarClock, CircleAlert, Info, Save, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -14,8 +14,9 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
 import { localInputToIso, monthKey, monthOf, toLocalInputValue } from "@/lib/posts/calendar";
 import { platformsOfAccounts } from "@/lib/posts/targets";
-import { issuesFor, textStatus, validatePost, type ValidationIssue } from "@/lib/posts/validate";
+import { issuesFor, postNotes, textStatus, validatePost, type ValidationIssue } from "@/lib/posts/validate";
 import type { AccountId, Platform, PlatformContent, Post } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { AccountPicker } from "./account-picker";
 import { CharCounter } from "./char-counter";
 import { MediaUploader, useMediaList } from "./media-uploader";
@@ -91,7 +92,10 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
     text,
     platforms: selectedPlatforms,
     overrides,
-    media: media.filter((m) => m.state !== "error").map((m) => ({ type: m.type })),
+    // Size and length (from the upload) let Story, Reel and Short limits be checked here too.
+    media: media
+      .filter((m) => m.state !== "error")
+      .map((m) => ({ type: m.type, width: m.item?.width ?? null, height: m.item?.height ?? null, durationSec: m.item?.durationSec ?? null })),
     scheduledAt,
   };
   // Live checks: what publishing needs; the time is checked once there is one.
@@ -102,6 +106,8 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
   const scheduleIssue = scheduleLocal && !scheduledAt ? "Enter a full date and time." : (issuesFor(issues, null, "scheduledAt")[0]?.message ?? null);
   const generalIssues = issues.filter((i) => i.field !== "scheduledAt" && i.field !== "title");
   const mediaProblems = issues.filter((i) => i.field === "media").map((i) => i.message);
+  // Worth knowing, never blocking: text a Story won't show, a video whose length couldn't be read.
+  const notes: ValidationIssue[] = postNotes(draft);
 
   const busy = pending || running !== null;
   const isScheduled = status === "scheduled";
@@ -244,7 +250,10 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
 
         {selectedPlatforms.length > 0 ? (
           <Card>
-            <CardHeader title="Customize per platform" description="Each platform can get its own text. YouTube also needs a title." />
+            <CardHeader
+              title="Customize per platform"
+              description="Pick how each platform gets it (a post, Reel, Story or Short) and give it its own text. YouTube also needs a title."
+            />
             <CardBody>
               <PlatformOverrides platforms={selectedPlatforms} text={text} overrides={overrides} onChange={setOverride} issues={issues} />
             </CardBody>
@@ -272,6 +281,23 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
                     ))}
                   </ul>
                   <p className="mt-2 text-xs text-ink-2">Drafts can still be saved.</p>
+                </div>
+              ) : null}
+              {notes.length > 0 ? (
+                <div className={cn("rounded-lg border border-line bg-surface-2 p-3", generalIssues.length > 0 && (attempted || accountIds.length > 0) && "mt-3")}>
+                  <p className="text-sm font-medium text-ink">Good to know:</p>
+                  <ul className="mt-1.5 flex flex-col gap-1">
+                    {notes.map((note) => (
+                      <li key={`${note.platform}-${note.field}-${note.message}`} className="flex items-start gap-1.5 text-sm text-ink-2">
+                        {note.platform ? (
+                          <PlatformIcon platform={note.platform} size={16} className="mt-0.5" />
+                        ) : (
+                          <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+                        )}
+                        {note.message}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ) : null}
             </div>

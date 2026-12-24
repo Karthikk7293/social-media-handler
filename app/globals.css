@@ -170,3 +170,74 @@ body {
     border-color: #d4d4d4 !important;
   }
 }
+
+/* ---------- Motion and scrolling ---------------------------------------------
+ * Everything here is CSS-only, so it runs on the compositor and never waits for
+ * JavaScript. With reduced motion, or in browsers without scroll-driven
+ * animations, elements simply show in their final state.
+ */
+
+html {
+  scroll-behavior: smooth;
+  /* Anchored sections land below the sticky header. */
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes header-solid {
+  to {
+    background-color: var(--plane);
+    border-bottom-color: var(--line);
+    box-shadow: 0 6px 24px -18px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Fades a block up as it scrolls into view. Never use it on the hero (it is in view at load anyway). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+.site-header {
+  background-color: var(--plane);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Transparent at the top of the page, solid once scrolled. */
+@supports (animation-timeline: scroll()) {
+  .site-header {
+    background-color: transparent;
+    border-bottom-color: transparent;
+    animation: header-solid linear both;
+    animation-timeline: scroll();
+    animation-range: 0 72px;
+  }
+}

@@ -15,7 +15,8 @@ import {
 } from "../lib/posts/calendar.ts";
 import { demoPost, demoPosts, isDemoMediaUrl } from "../lib/posts/demo.ts";
 import { pendingTargets, platformOfAccountId, platformsOfAccounts, postTargets } from "../lib/posts/targets.ts";
-import { effectiveText, validatePost, type DraftInput, type ValidationIssue } from "../lib/posts/validate.ts";
+import { effectiveText, postNotes, validatePost, type DraftInput, type ValidationIssue } from "../lib/posts/validate.ts";
+import { describeSeconds, formatMediaProblems, formatOf, formatsFor, specialFormats, supportsFormat } from "../lib/posts/formats.ts";
 import { checkMediaFile, mediaKindOf } from "../lib/media/limits.ts";
 import { DEMO_ACCOUNT_LIST, demoAccountById } from "../lib/demo/workspace.ts";
 import type { MediaItem, Post } from "../lib/types.ts";
@@ -130,6 +131,147 @@ describe("validatePost", () => {
   });
 });
 
+describe("formats", () => {
+  const vertical = (durationSec: number) => ({ type: "video" as const, width: 1080, height: 1920, durationSec });
+  const landscape = (durationSec: number) => ({ type: "video" as const, width: 1920, height: 1080, durationSec });
+  const photo = { type: "image" as const, width: 1080, height: 1920, durationSec: null };
+  const publish = (partial: Partial<DraftInput>) => validatePost(draft(partial), { intent: "publish", now: NOW });
+
+  test("each platform offers its own formats, default first", () => {
+    assert.deepEqual(
+      formatsFor("instagram").map((r) => r.label),
+      ["Feed", "Reel", "Story"],
+    );
+    assert.deepEqual(
+      formatsFor("facebook").map((r) => r.label),
+      ["Post", "Story"],
+    );
+    assert.deepEqual(
+      formatsFor("youtube").map((r) => r.label),
+      ["Video", "Short"],
+    );
+    assert.deepEqual(
+      formatsFor("x").map((r) => r.label),
+      ["Post"],
+    );
+    assert.equal(supportsFormat("x", "story"), false);
+    assert.equal(supportsFormat("youtube", "short"), true);
+  });
+
+  test("a post saved before formats existed is a regular post everywhere", () => {
+    assert.equal(formatOf({}, "instagram"), "post");
+    assert.equal(formatOf(undefined, "youtube"), "post");
+    assert.equal(formatOf({ instagram: { text: "hi" } }, "instagram"), "post");
+    // Unknown or unsupported values fall back too.
+    assert.equal(formatOf({ x: { format: "story" } }, "x"), "post");
+    assert.equal(formatOf({ instagram: { format: "nonsense" as never } }, "instagram"), "post");
+    assert.deepEqual(specialFormats({ platforms: ["instagram", "x"], overrides: { x: { format: "story" } } }), []);
+
+    // Same results as before for posts without a format.
+    assert.deepEqual(publish({ platforms: ["instagram"], media: [video] }), []);
+    assert.deepEqual(publish({ platforms: ["instagram"], media: [image, video, image] }), []);
+    assert.ok(has(publish({ platforms: ["facebook"], media: [image, video] }), "facebook", "media"));
+    assert.deepEqual(publish({ platforms: ["youtube"], media: [landscape(600)], overrides: { youtube: { title: "Tour" } } }), []);
+    assert.deepEqual(postNotes(draft({ platforms: ["instagram", "facebook"], media: [image] })), []);
+  });
+
+  test("a Story takes exactly one photo or video", () => {
+    const story = { instagram: { format: "story" as const } };
+    assert.deepEqual(publish({ platforms: ["instagram"], overrides: story, media: [photo] }), []);
+    assert.deepEqual(publish({ platforms: ["instagram"], overrides: story, media: [vertical(15)] }), []);
+    assert.deepEqual(messages(publish({ platforms: ["instagram"], overrides: story, media: [] })), ["Instagram Story needs one photo or one video."]);
+    assert.deepEqual(messages(publish({ platforms: ["instagram"], overrides: story, media: [photo, photo] })), [
+      "Instagram Story takes exactly one photo or one video; this post has 2 media items.",
+    ]);
+    // No "can't mix" or carousel messages on top: the Story's own rule says it.
+    assert.equal(publish({ platforms: ["facebook"], overrides: { facebook: { format: "story" } }, media: [image, video] }).length, 1);
+  });
+
+  test("Story text isn't shown: a note, not an error, and no text limit", () => {
+    const overrides = { instagram: { format: "story" as const } };
+    const long = "a".repeat(3000);
+    assert.deepEqual(publish({ text: long, platforms: ["instagram"], overrides, media: [photo] }), []);
+    assert.deepEqual(publish({ text: "", platforms: ["instagram"], overrides, media: [photo] }), []);
+    const notes = postNotes(draft({ text: "Hello", platforms: ["instagram"], overrides, media: [photo] }));
+    assert.deepEqual(messages(notes), ["Instagram Story has no caption, so the text isn't posted to Instagram."]);
+    assert.equal(notes[0].platform, "instagram");
+    assert.deepEqual(postNotes(draft({ text: "  ", platforms: ["instagram"], overrides, media: [photo] })), []);
+  });
+
+  test("other formats in the same post still need their text", () => {
+    const overrides = { instagram: { format: "story" as const } };
+    // X has no media here, so it needs the text; the Story doesn't.
+    const issues = publish({ text: "", platforms: ["instagram", "x"], overrides, media: [] });
+    assert.ok(has(issues, "x", "text"));
+    assert.ok(has(issues, "instagram", "media"));
+    assert.ok(!has(issues, "instagram", "text"));
+    // X's 280-character limit still applies when the Instagram Story ignores the text.
+    assert.ok(has(publish({ text: "a".repeat(281), platforms: ["instagram", "x"], overrides, media: [photo] }), "x", "text"));
+  });
+
+  test("Story videos: 3 to 60 seconds on Instagram and Facebook", () => {
+    for (const platform of ["instagram", "facebook"] as const) {
+      const overrides = { [platform]: { format: "story" as const } };
+      assert.deepEqual(publish({ platforms: [platform], overrides, media: [vertical(60)] }), [], platform);
+      const name = platform === "instagram" ? "Instagram" : "Facebook";
+      assert.deepEqual(messages(publish({ platforms: [platform], overrides, media: [vertical(61.5)] })), [
+        `${name} Story videos can be up to 60 seconds; this one is 61.5 seconds.`,
+      ]);
+      assert.deepEqual(messages(publish({ platforms: [platform], overrides, media: [vertical(2)] })), [
+        `${name} Story videos must be at least 3 seconds; this one is 2 seconds.`,
+      ]);
+    }
+  });
+
+  test("a Reel is one video of 3 seconds to 15 minutes", () => {
+    const overrides = { instagram: { format: "reel" as const } };
+    assert.deepEqual(publish({ platforms: ["instagram"], overrides, media: [vertical(45)] }), []);
+    assert.deepEqual(messages(publish({ platforms: ["instagram"], overrides, media: [photo] })), ["Instagram Reel takes a video, not a photo."]);
+    assert.deepEqual(messages(publish({ platforms: ["instagram"], overrides, media: [vertical(30), vertical(30)] })), [
+      "Instagram Reel takes exactly one video; this post has 2 media items.",
+    ]);
+    assert.deepEqual(messages(publish({ platforms: ["instagram"], overrides, media: [vertical(901)] })), [
+      "Instagram Reel videos can be up to 15 minutes; this one is 15 min 1 s.",
+    ]);
+  });
+
+  test("a Short is vertical or square and up to 3 minutes, when the upload says so", () => {
+    const yt = (media: DraftInput["media"]) =>
+      publish({ platforms: ["youtube"], overrides: { youtube: { title: "Repot", format: "short" } }, media });
+    assert.deepEqual(yt([vertical(180)]), []);
+    assert.deepEqual(yt([{ type: "video", width: 1080, height: 1080, durationSec: 30 }]), []);
+    assert.deepEqual(messages(yt([vertical(181)])), ["YouTube Short videos can be up to 3 minutes; this one is 3 min 1 s."]);
+    assert.deepEqual(messages(yt([landscape(30)])), [
+      "YouTube Shorts must be vertical or square; this video is 1920×1080 (landscape). Use a 9:16 or 1:1 video, or post it as a regular video.",
+    ]);
+    // Unknown size and length: no error, a note instead.
+    assert.deepEqual(yt([video]), []);
+    const notes = postNotes(draft({ platforms: ["youtube"], overrides: { youtube: { format: "short" } }, media: [video] }));
+    assert.deepEqual(messages(notes), [
+      "Couldn't read this video's length and shape. YouTube Short videos must be vertical or square and up to 3 minutes long.",
+    ]);
+    // The title is still required.
+    assert.ok(has(publish({ platforms: ["youtube"], overrides: { youtube: { format: "short" } }, media: [vertical(30)] }), "youtube", "title"));
+  });
+
+  test("format checks only apply to the platform that uses the format", () => {
+    const overrides = { instagram: { format: "story" as const } };
+    // Facebook posts the two photos as usual; only the Instagram Story is limited to one item.
+    const issues = publish({ platforms: ["instagram", "facebook"], overrides, media: [photo, photo] });
+    assert.ok(has(issues, "instagram", "media"));
+    assert.ok(!has(issues, "facebook", "media"));
+    assert.deepEqual(formatMediaProblems("instagram", "post", [photo, photo]), []);
+  });
+
+  test("durations read naturally", () => {
+    assert.equal(describeSeconds(1), "1 second");
+    assert.equal(describeSeconds(45), "45 seconds");
+    assert.equal(describeSeconds(60.04), "60 seconds");
+    assert.equal(describeSeconds(180), "3 minutes");
+    assert.equal(describeSeconds(200), "3 min 20 s");
+  });
+});
+
 describe("media limits", () => {
   test("accepts images and videos within size, refuses the rest", () => {
     assert.equal(mediaKindOf("image/png"), "image");
@@ -228,9 +370,9 @@ describe("demo posts", () => {
     assert.equal(demoPost("nope", NOW), null);
   });
 
-  test("about 14 posts: past ones published or failed, upcoming ones scheduled, a couple of drafts", () => {
+  test("about 17 posts: past ones published or failed, upcoming ones scheduled, a couple of drafts", () => {
     const posts = demoPosts(NOW);
-    assert.ok(posts.length >= 12 && posts.length <= 16);
+    assert.ok(posts.length >= 14 && posts.length <= 20);
     assert.equal(new Set(posts.map((p) => p.id)).size, posts.length);
 
     const count = (status: Post["status"]) => posts.filter((p) => p.status === status).length;
@@ -287,9 +429,21 @@ describe("demo posts", () => {
   test("demo posts are valid for what they claim to be", () => {
     for (const post of demoPosts(NOW)) {
       const intent = post.status === "draft" ? "draft" : "publish";
-      const issues = validatePost({ ...post, media: post.media.map((m: MediaItem) => ({ type: m.type })) }, { intent, now: NOW });
+      // Full media items: the Story, Reel and Short limits (length, shape) are checked too.
+      const issues = validatePost(post, { intent, now: NOW });
       assert.deepEqual(issues, [], `${post.id}: ${messages(issues).join("; ")}`);
+      const typesOnly = validatePost({ ...post, media: post.media.map((m: MediaItem) => ({ type: m.type })) }, { intent, now: NOW });
+      assert.deepEqual(typesOnly, [], `${post.id}: ${messages(typesOnly).join("; ")}`);
     }
+  });
+
+  test("the demo has Stories, a Reel and a Short", () => {
+    const tags = demoPosts(NOW).flatMap((p) => specialFormats(p).map((t) => `${t.platform}:${t.format}`));
+    assert.ok(tags.includes("instagram:story"));
+    assert.ok(tags.includes("facebook:story"));
+    assert.ok(tags.includes("instagram:reel"));
+    assert.ok(tags.includes("youtube:short"));
+    assert.ok(demoPosts(NOW).some((p) => p.status === "published" && specialFormats(p).some((t) => t.format === "story")));
   });
 });
 
