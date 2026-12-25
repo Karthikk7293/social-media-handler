@@ -1,4 +1,5 @@
 import "server-only";
+import { publicOrigin } from "../lib/domain";
 import type { Platform } from "../lib/types";
 import { emailList, isLiveConfigured, strongAuthSecret, validEncryptionKey } from "./auth/requirements";
 
@@ -132,13 +133,10 @@ export function envPresence(names: readonly string[]): { name: string; set: bool
 }
 
 /**
- * The public base URL, used for OAuth redirect URIs and QStash callbacks.
- * APP_URL wins; on Vercel the production domain is used; locally, localhost.
+ * The public base URL (https://social.karthiq.in in production): canonical
+ * links, sitemap, OAuth redirect URIs and QStash callbacks. APP_URL
+ * overrides it. See lib/domain.ts.
  */
 export function appUrl(): string {
-  const explicit = read("APP_URL");
-  if (explicit) return explicit.replace(/\/$/, "");
-  const vercelProd = read("VERCEL_PROJECT_PRODUCTION_URL");
-  if (vercelProd) return `https://${vercelProd}`;
-  return "http://localhost:3000";
+  return publicOrigin(process.env);
 }

@@ -8,10 +8,28 @@ export const SITE_DESCRIPTION =
   "Schedule posts, track analytics and reply to comments and DMs for Instagram, Facebook, YouTube and X from one dashboard, with a content calendar and reports.";
 export const SITE_REPO = "https://github.com/Karthikk7293/social-media-handler";
 
-/** The public origin (APP_URL, else the Vercel production domain), as a URL for metadataBase. */
+/** The public origin (https://social.karthiq.in unless APP_URL says otherwise), as a URL for metadataBase. */
 export function siteUrl(): URL {
   return new URL(appUrl());
 }
+
+/** The bare host, e.g. social.karthiq.in: what people type into a search box. */
+export function siteHost(): string {
+  return siteUrl().hostname;
+}
+
+/**
+ * Google Search Console's "HTML tag" verification code (the content="…" part), if the owner verifies
+ * that way. Not needed when karthiq.in is verified as a Domain property: that covers every subdomain.
+ */
+export function googleSiteVerification(): string | undefined {
+  return process.env.GOOGLE_SITE_VERIFICATION?.trim() || undefined;
+}
+
+/** When the public pages last changed meaningfully (the sitemap's lastmod). Bump it with real content changes. */
+export const SITE_CONTENT_UPDATED = "2026-12-25";
+/** The same date as LEGAL_EFFECTIVE_DATE, for the sitemap. */
+export const LEGAL_UPDATED = "2026-12-23";
 
 /** Shown on the legal pages. Set these in the environment before going public. */
 export const LEGAL_EFFECTIVE_DATE = "December 23, 2026";
