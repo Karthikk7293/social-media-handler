@@ -1,9 +1,11 @@
-import { Info, Plug, Plus } from "lucide-react";
+import Link from "next/link";
+import { Info, LogIn, Plug, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PlatformIcon } from "@/components/ui/platform-icon";
+import { EARLY_ACCESS_HREF, SIGN_IN_TO_CONNECT_HREF, setupHref, type AccountsAudience } from "@/lib/accounts-ui";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import type { Platform, PlatformMode } from "@/lib/types";
 import { AccountRow } from "./account-row";
@@ -23,36 +25,59 @@ const NOTES: Record<Platform, string[]> = {
   ],
 };
 
+/** The developer-app steps: redirect URI, which env vars are set (names only), permissions. */
+export interface PlatformSetup {
+  redirectUri: string;
+  env: { name: string; set: boolean }[];
+  scopes: string[];
+}
+
+const linkClass = "font-medium text-accent-text underline underline-offset-2";
+
 export function PlatformSection({
   platform,
   mode,
-  redirectUri,
-  env,
-  scopes,
+  audience,
+  setup,
   xReadsOn,
 }: {
   platform: Platform;
   mode: PlatformMode;
-  redirectUri: string;
-  env: { name: string; set: boolean }[];
-  scopes: string[];
+  audience: AccountsAudience;
+  /** Only for people who may see the Setup page (admins, or everyone before the app is configured); null hides it. */
+  setup: PlatformSetup | null;
   xReadsOn: boolean;
 }) {
   const info = PLATFORM_INFO[platform];
   const headingId = `accounts-${platform}`;
   const whyDisabledId = `accounts-${platform}-why`;
   const connectHref = `/api/connect/${platform}`;
+  // Where a Demo badge leads: the Setup card if they can fix it there, otherwise this card.
+  const fixHref = setup ? setupHref(platform) : `/accounts#${platform}`;
   const syncDisabledReason =
-    platform === "x" && !xReadsOn ? "X reads are paid; set X_ENABLE_READS=true to sync live X numbers." : null;
+    platform === "x" && !xReadsOn
+      ? setup
+        ? "X reads are paid; set X_ENABLE_READS=true to sync live X numbers."
+        : "X reads are paid and switched off on this app, so X numbers can't be synced."
+      : null;
+  const steps = setup ? <SetupSteps platform={platform} env={setup.env} redirectUri={setup.redirectUri} scopes={setup.scopes} /> : null;
 
   let badge: React.ReactNode;
   let action: React.ReactNode = null;
   let body: React.ReactNode;
 
   switch (mode.state) {
-    case "demo":
-      badge = <DemoBadge reason={mode.reason} />;
-      action = (
+    case "demo": {
+      const visitor = audience === "visitor";
+      const sample = `Sample ${info.name} ${mode.displayAccounts.length === 1 ? "account" : "accounts"}`;
+      badge = <DemoBadge reason={mode.reason} href={visitor ? SIGN_IN_TO_CONNECT_HREF : fixHref} />;
+      // A visitor trying the demo signs in to connect; nothing here starts a connection or asks for keys.
+      action = visitor ? (
+        <Link href={SIGN_IN_TO_CONNECT_HREF} className={buttonClass("secondary", "sm")}>
+          <LogIn className="size-3.5" aria-hidden />
+          Sign in to connect
+        </Link>
+      ) : (
         <Button variant="secondary" size="sm" disabled aria-describedby={whyDisabledId}>
           <Plus className="size-3.5" aria-hidden />
           Add account
@@ -61,51 +86,73 @@ export function PlatformSection({
       body = (
         <>
           <p id={whyDisabledId} className="mb-4 text-sm text-ink-2">
-            Sample {info.name} {mode.displayAccounts.length === 1 ? "account" : "accounts"} from the demo workspace. Connecting your own
-            needs sign-in, MongoDB and the token encryption key first, so these buttons are off.
+            {visitor ? (
+              <>
+                {sample} from the demo.{" "}
+                <Link href={SIGN_IN_TO_CONNECT_HREF} className={linkClass}>
+                  Sign in
+                </Link>{" "}
+                to connect your own, or{" "}
+                <Link href={EARLY_ACCESS_HREF} className={linkClass}>
+                  join early access
+                </Link>{" "}
+                if you don&apos;t have an invite yet.
+              </>
+            ) : (
+              <>
+                {sample} from the demo workspace. Connecting your own needs sign-in, MongoDB and the token encryption key first, so these
+                buttons are off.
+              </>
+            )}
           </p>
           <ul className="divide-y divide-line">
             {mode.displayAccounts.map((account) => (
               <AccountRow key={account.id} account={account} demo syncDisabledReason={null} />
             ))}
           </ul>
-          <details className="group mt-5 rounded-lg border border-line">
-            <summary className="cursor-pointer list-none rounded-lg px-4 py-3 text-sm font-medium text-ink hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
-              <span className="inline-flex items-center gap-2">
-                <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
-                  ›
+          {steps ? (
+            <details className="group mt-5 rounded-lg border border-line">
+              <summary className="cursor-pointer list-none rounded-lg px-4 py-3 text-sm font-medium text-ink hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+                <span className="inline-flex items-center gap-2">
+                  <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
+                    ›
+                  </span>
+                  How to connect {info.name}
                 </span>
-                How to connect {info.name}
-              </span>
-            </summary>
-            <div className="border-t border-line px-4 py-4">
-              <SetupSteps platform={platform} env={env} redirectUri={redirectUri} scopes={scopes} />
-            </div>
-          </details>
+              </summary>
+              <div className="border-t border-line px-4 py-4">{steps}</div>
+            </details>
+          ) : null}
         </>
       );
       break;
+    }
 
     case "needs-app-keys":
-      badge = <DemoBadge reason={mode.reason} />;
+      // Only an admin can add the keys; everyone else just learns it isn't available yet.
+      badge = <DemoBadge reason={setup ? mode.reason : `Demo data. Connecting ${info.name} isn't available on this app yet.`} href={fixHref} />;
       action = (
         <Button variant="secondary" size="sm" disabled aria-describedby={whyDisabledId}>
           <Plus className="size-3.5" aria-hidden />
           Add account
         </Button>
       );
-      body = (
+      body = steps ? (
         <>
           <p id={whyDisabledId} className="mb-4 text-sm text-ink-2">
             Add the {info.name} app keys to connect your accounts. Until then, {info.name} shows demo data.
           </p>
-          <SetupSteps platform={platform} env={env} redirectUri={redirectUri} scopes={scopes} />
+          {steps}
         </>
+      ) : (
+        <p id={whyDisabledId} className="text-sm text-ink-2">
+          Connecting {info.name} isn&apos;t available on this app yet. Until it is, {info.name} shows demo data.
+        </p>
       );
       break;
 
     case "not-connected":
-      badge = <DemoBadge reason={mode.reason} />;
+      badge = <DemoBadge reason={mode.reason} href={`/accounts#${platform}`} />;
       body = (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line-strong p-5">
           <div>
@@ -130,7 +177,7 @@ export function PlatformSection({
           <Badge tone="good">
             {count} connected
           </Badge>
-          {!mode.liveData ? <DemoBadge reason={mode.reason} /> : null}
+          {!mode.liveData ? <DemoBadge reason={mode.reason} href={fixHref} /> : null}
         </>
       );
       action = (

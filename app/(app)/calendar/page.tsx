@@ -4,10 +4,10 @@ import { CalendarView } from "@/components/calendar/calendar-view";
 import { ButtonLink } from "@/components/ui/button";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
-import { displayAccounts, getWorkspaceMode } from "@/lib/mode";
+import { requireViewer } from "@/server/auth/viewer";
+import { displayAccounts, getWorkspaceMode } from "@/server/services/workspace-mode";
 import { parseMonthParam } from "@/lib/posts/calendar";
-import { loadPosts } from "@/lib/posts/source";
+import { loadPosts } from "@/server/services/posts";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -26,7 +26,7 @@ function fetchWindow(monthParam: string | null): { from: Date; to: Date } {
 }
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string | string[] }> }) {
-  await requireUser();
+  const viewer = await requireViewer();
   const mode = await getWorkspaceMode();
   const params = await searchParams;
   const raw = typeof params.month === "string" ? params.month : null;
@@ -40,9 +40,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         title="Calendar"
         description="Everything planned, scheduled and published, by day. Open a post to edit it, or start a new one on any upcoming day."
         badge={
-          !mode.storage ? (
-            <DemoBadge reason="Sample posts. Nothing you move or create is saved until sign-in, MongoDB and the encryption key are added." />
-          ) : null
+          viewer.kind === "user" ? null : viewer.reason === "visitor" ? (
+            <DemoBadge href="/login" reason="Sample posts. Nothing you move or create is saved. Sign in to plan your own." />
+          ) : (
+            <DemoBadge
+              href="/setup#auth"
+              reason="Sample posts. Nothing you move or create is saved until sign-in, MongoDB and the encryption key are added."
+            />
+          )
         }
         actions={
           <ButtonLink href="/compose">

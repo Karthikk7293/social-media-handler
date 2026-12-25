@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { SignupForm } from "@/components/auth/signup-form";
-import { flags } from "@/lib/env";
+import { flags } from "@/server/env";
 import { planById } from "@/lib/pricing";
-import { waitlistEnabled } from "@/lib/waitlist";
+import { waitlistEnabled } from "@/server/services/waitlist";
 import { ACCOUNT_RANGES, DEFAULT_PLAN, HONEYPOT_FIELD } from "@/lib/waitlist-schema";
 
 export const metadata: Metadata = {
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * The early-access list. The app is single-owner today, so this only
+ * The early-access list. Sign-in is invite-only for now, so this only
  * collects who to email when accounts open; it never grants access.
  */
 export default async function SignupPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -27,7 +27,8 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       accountRanges={ACCOUNT_RANGES}
       honeypotName={HONEYPOT_FIELD}
       saving={waitlistEnabled()}
-      demoHref={flags.auth() ? null : "/dashboard"}
+      // Live: "Try the demo" sets the demo cookie. Not live: the whole app is the open demo.
+      demoHref={flags.live() ? "/demo" : "/dashboard"}
     />
   );
 }

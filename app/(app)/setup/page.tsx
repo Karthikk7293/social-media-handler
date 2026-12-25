@@ -1,0 +1,419 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CircleCheck, CircleDashed, ExternalLink, Info, TriangleAlert } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { PlatformIcon } from "@/components/ui/platform-icon";
+import { MIN_AUTH_SECRET_LENGTH } from "@/server/auth/requirements";
+import { requirePermission } from "@/server/auth/viewer";
+import { REQUIRED_ENV, appUrl, envPresence, flags } from "@/server/env";
+import { PLATFORM_INFO } from "@/lib/platforms/meta";
+import type { Platform } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Setup" };
+
+type Status = "ready" | "incomplete" | "missing" | "blocked";
+
+interface Service {
+  id: string;
+  /** Older links point at these anchors too (e.g. #storage for step 1). */
+  aliases?: string[];
+  title: string;
+  icon?: Platform;
+  unlocks: string;
+  cost: string;
+  env: readonly string[];
+  optionalEnv?: readonly string[];
+  status: Status;
+  statusNote?: string;
+  steps: React.ReactNode[];
+  /** A callout under the steps. */
+  note?: React.ReactNode;
+  links: { label: string; href: string }[];
+}
+
+function presenceStatus(env: readonly string[], ready: boolean, blockedBy?: string): { status: Status; note?: string } {
+  if (ready) return { status: "ready" };
+  const present = envPresence(env).filter((e) => e.set).length;
+  if (blockedBy && present === env.length) return { status: "blocked", note: blockedBy };
+  return { status: present === 0 ? "missing" : "incomplete" };
+}
+
+function StatusBadge({ status, note }: { status: Status; note?: string }) {
+  switch (status) {
+    case "ready":
+      return (
+        <Badge tone="good">
+          <CircleCheck className="size-3.5" aria-hidden /> Ready
+        </Badge>
+      );
+    case "incomplete":
+      return (
+        <Badge tone="warn">
+          <TriangleAlert className="size-3.5" aria-hidden /> Incomplete
+        </Badge>
+      );
+    case "blocked":
+      return (
+        <Badge tone="warn">
+          <TriangleAlert className="size-3.5" aria-hidden /> {note ?? "Waiting on another step"}
+        </Badge>
+      );
+    default:
+      return (
+        <Badge>
+          <CircleDashed className="size-3.5" aria-hidden /> Not set up
+        </Badge>
+      );
+  }
+}
+
+function Code({ children }: { children: React.ReactNode }) {
+  return <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.8em] break-all text-ink">{children}</code>;
+}
+
+function Problem({ children }: { children: React.ReactNode }) {
+  return <span className="mt-1 block text-bad">{children}</span>;
+}
+
+const NEEDS_STEP_ONE = "Needs sign-in and database first";
+
+/**
+ * Which keys are set and how to set the rest. Admins only once the app is
+ * live (everyone while it isn't: this page is how the owner configures it).
+ * Shows env var names and whether each is set, never a value.
+ */
+export default async function SetupPage() {
+  await requirePermission("setup:view");
+
+  const base = appUrl();
+  const callback = (path: string) => `${base}${path}`;
+  const live = flags.live();
+
+  const platformService = (platform: Platform, extra: Partial<Service>): Service => {
+    const keysReady = flags.platformApp(platform);
+    let status: Status;
+    let statusNote: string | undefined;
+    if (keysReady && live) status = "ready";
+    else if (keysReady) {
+      status = "blocked";
+      statusNote = NEEDS_STEP_ONE;
+    } else status = presenceStatus(REQUIRED_ENV[platform], false).status;
+    return {
+      id: platform,
+      title: PLATFORM_INFO[platform].name,
+      icon: platform,
+      env: REQUIRED_ENV[platform],
+      status,
+      statusNote,
+      unlocks: "",
+      cost: "",
+      steps: [],
+      links: [],
+      ...extra,
+    };
+  };
+
+  const weakSecret = flags.authSecretPresentButWeak();
+  const encryptionInvalid = flags.encryptionKeyPresentButInvalid();
+  const stepOne = presenceStatus(REQUIRED_ENV.auth, live);
+
+  const services: Service[] = [
+    {
+      id: "auth",
+      aliases: ["storage"],
+      title: "Sign-in and database",
+      unlocks:
+        "Turns the app on. People sign in with Google, each gets a private workspace saved in MongoDB, and platform tokens are encrypted before they're stored. Until all of this is set, the whole app is an open demo.",
+      cost: "Free: Google sign-in and a MongoDB Atlas M0 cluster",
+      env: REQUIRED_ENV.auth,
+      optionalEnv: ["ALLOWED_EMAILS", "MONGODB_DB"],
+      status: !live && (weakSecret || encryptionInvalid) ? "incomplete" : stepOne.status,
+      statusNote: stepOne.note,
+      steps: [
+        <>In Google Cloud, create a project, set up the OAuth consent screen, then create an OAuth client ID of type “Web application”.</>,
+        <>
+          Add these authorised redirect URIs: <Code>{callback("/api/auth/google/callback")}</Code> and{" "}
+          <Code>{callback("/api/connect/youtube/callback")}</Code>. Then set <Code>GOOGLE_CLIENT_ID</Code> and{" "}
+          <Code>GOOGLE_CLIENT_SECRET</Code>.
+        </>,
+        <>
+          Set <Code>AUTH_SECRET</Code> to a random string of at least {MIN_AUTH_SECRET_LENGTH} characters (
+          <Code>openssl rand -base64 32</Code>). It signs the session cookies.
+          {weakSecret ? (
+            <Problem>
+              The current AUTH_SECRET is shorter than {MIN_AUTH_SECRET_LENGTH} characters, so sign-in stays off. Use a longer one.
+            </Problem>
+          ) : null}
+        </>,
+        <>
+          Set <Code>ADMIN_EMAILS</Code> to your own Google address, e.g. <Code>you@yourdomain.com</Code>. Admins can sign in and see this
+          page and the sign-up list. Sign-in is invite-only: to let other people in, list their addresses in{" "}
+          <Code>ALLOWED_EMAILS</Code> (optional, comma-separated). Everyone who signs in gets their own private workspace.
+        </>,
+        <>
+          Create a free M0 cluster in MongoDB Atlas and a database user. Under Network Access allow <Code>0.0.0.0/0</Code> (Vercel
+          functions don&apos;t have fixed IPs), then copy the connection string into <Code>MONGODB_URI</Code>.
+        </>,
+        <>
+          Set <Code>TOKEN_ENCRYPTION_KEY</Code> to <Code>openssl rand -base64 32</Code>. Keep it safe: changing it means reconnecting
+          every account.
+          {encryptionInvalid ? <Problem>The current key isn&apos;t 32 bytes of base64.</Problem> : null}
+        </>,
+      ],
+      note: (
+        <>
+          <strong className="font-medium text-ink">Already have a MongoDB cluster for another app?</strong> You can reuse it: paste the
+          same <Code>MONGODB_URI</Code>. This app keeps everything in its own database, <Code>social_media_handler</Code>, so don&apos;t
+          copy the other project&apos;s <Code>MONGODB_DB</Code>. The database user needs read and write access to that database
+          (Atlas&apos; default “Read and write to any database” role has it).
+        </>
+      ),
+      links: [
+        { label: "Google Cloud credentials", href: "https://console.cloud.google.com/apis/credentials" },
+        { label: "MongoDB Atlas", href: "https://cloud.mongodb.com/" },
+      ],
+    },
+    {
+      id: "media",
+      title: "Media uploads (Cloudinary)",
+      unlocks: "Stores images and videos for your posts. Instagram and YouTube need media at a public URL to publish.",
+      cost: "Free plan",
+      env: REQUIRED_ENV.media,
+      optionalEnv: ["CLOUDINARY_FOLDER"],
+      ...presenceStatus(REQUIRED_ENV.media, flags.media(), live ? undefined : NEEDS_STEP_ONE),
+      steps: [
+        <>Copy the cloud name, API key and API secret from the Cloudinary dashboard. Uploads are signed by this app, so no upload preset is needed.</>,
+      ],
+      links: [{ label: "Cloudinary console", href: "https://console.cloudinary.com/" }],
+    },
+    {
+      id: "scheduler",
+      title: "Exact-time scheduling (Upstash QStash)",
+      unlocks: "Publishes scheduled posts at the minute you pick. Without it, due posts go out with the daily job.",
+      cost: "Free plan",
+      env: REQUIRED_ENV.scheduler,
+      optionalEnv: ["QSTASH_URL"],
+      ...presenceStatus(REQUIRED_ENV.scheduler, flags.scheduler(), live ? undefined : NEEDS_STEP_ONE),
+      steps: [
+        <>In the Upstash console open QStash and copy the token and both signing keys.</>,
+        <>
+          If the console shows a regional QStash URL, also set <Code>QSTASH_URL</Code>. Scheduled posts call{" "}
+          <Code>{callback("/api/publish")}</Code>.
+        </>,
+      ],
+      links: [{ label: "Upstash console", href: "https://console.upstash.com/qstash" }],
+    },
+    {
+      id: "cron",
+      title: "Daily job",
+      unlocks: "Once a day: syncs analytics, refreshes tokens, and publishes any due posts (the fallback when QStash isn't set).",
+      cost: "Free: Vercel cron (once a day on the Hobby plan)",
+      env: REQUIRED_ENV.cron,
+      ...presenceStatus(REQUIRED_ENV.cron, envPresence(REQUIRED_ENV.cron).every((e) => e.set)),
+      steps: [
+        <>
+          Set <Code>CRON_SECRET</Code> to a random string (<Code>openssl rand -base64 32</Code>). Vercel sends it with each run of{" "}
+          <Code>/api/cron/daily</Code>, and the job refuses calls without it.
+        </>,
+      ],
+      links: [{ label: "Vercel cron docs", href: "https://vercel.com/docs/cron-jobs" }],
+    },
+    platformService("instagram", {
+      unlocks: "Instagram analytics, comments and DMs, and publishing photos, carousels, Reels and Stories (Stories need a business account). Needs a professional (business or creator) account.",
+      cost: "Free",
+      steps: [
+        <>
+          In Meta for Developers create a Business app with the use case “Manage messaging &amp; content on Instagram”, and add the
+          permissions <Code>instagram_business_basic</Code>, <Code>instagram_business_content_publish</Code>,{" "}
+          <Code>instagram_business_manage_comments</Code>, <Code>instagram_business_manage_messages</Code> and{" "}
+          <Code>instagram_business_manage_insights</Code>.
+        </>,
+        <>
+          Under “Business login settings” register the redirect URI <Code>{callback("/api/connect/instagram/callback")}</Code> exactly
+          (check that no trailing slash was added).
+        </>,
+        <>
+          Copy the Instagram app ID and secret from “API setup with Instagram login” (not the Meta app ID) into{" "}
+          <Code>INSTAGRAM_APP_ID</Code> and <Code>INSTAGRAM_APP_SECRET</Code>. The app can stay in development mode while only
+          accounts you add as testers connect.
+        </>,
+        <>
+          Make each account a professional account, add it under App roles → Instagram testers, and accept the invite in the Instagram
+          app (Settings → Apps and websites). For DMs, turn on Settings → Privacy → Messages → Connected tools → Allow access to messages.
+        </>,
+      ],
+      links: [{ label: "Meta for Developers", href: PLATFORM_INFO.instagram.developerConsoleUrl }],
+    }),
+    platformService("facebook", {
+      unlocks: "Facebook Page analytics, comments and Messenger, and publishing posts, photos and videos.",
+      cost: "Free",
+      optionalEnv: ["FACEBOOK_PAGE_ID", "FACEBOOK_LOGIN_CONFIG_ID", "META_GRAPH_VERSION"],
+      steps: [
+        <>
+          In the same or another Business app, add the use case “Manage everything on your Page”, then add the permissions{" "}
+          <Code>pages_read_engagement</Code>, <Code>pages_manage_posts</Code>, <Code>pages_read_user_content</Code>,{" "}
+          <Code>pages_manage_engagement</Code>, <Code>read_insights</Code>, <Code>pages_messaging</Code> and{" "}
+          <Code>pages_manage_metadata</Code>.
+        </>,
+        <>
+          Under Facebook Login for Business → Settings register the redirect URI <Code>{callback("/api/connect/facebook/callback")}</Code>,
+          and set <Code>FACEBOOK_APP_ID</Code> and <Code>FACEBOOK_APP_SECRET</Code> from App settings → Basic.
+        </>,
+        <>
+          Every Page you grant is added as its own account. Set <Code>FACEBOOK_PAGE_ID</Code> only to limit it to one Page. Optionally
+          create a login Configuration and put its id in <Code>FACEBOOK_LOGIN_CONFIG_ID</Code>.
+        </>,
+      ],
+      links: [{ label: "Meta for Developers", href: PLATFORM_INFO.facebook.developerConsoleUrl }],
+    }),
+    platformService("youtube", {
+      unlocks: "Channel analytics, comment replies and video uploads.",
+      cost: "Free (daily API quota)",
+      steps: [
+        <>Uses the same Google OAuth client as sign-in. Enable “YouTube Data API v3” and “YouTube Analytics API” in that project.</>,
+        <>
+          Add the YouTube scopes to the consent screen. If the app stays in “Testing”, Google expires its refresh tokens after 7 days,
+          so publish the app (unverified is fine for your own use) to stay connected.
+        </>,
+        <>
+          Until the project passes YouTube&apos;s free API audit, YouTube makes every upload private whatever privacy you choose.
+          Request the audit from the YouTube API Services form if you want public uploads.
+        </>,
+      ],
+      links: [{ label: "Google Cloud API library", href: "https://console.cloud.google.com/apis/library" }],
+    }),
+    platformService("x", {
+      unlocks: "Publishing posts to X. Live X analytics and mentions need paid reads switched on.",
+      cost: "Paid per request: posting costs about a cent per post, reading costs per post read",
+      optionalEnv: ["X_ENABLE_READS"],
+      steps: [
+        <>
+          In the X developer portal create a project and app, turn on OAuth 2.0 (Web App, confidential client), and register{" "}
+          <Code>{callback("/api/connect/x/callback")}</Code>.
+        </>,
+        <>
+          Set <Code>X_CLIENT_ID</Code> and <Code>X_CLIENT_SECRET</Code>, and buy API credits. Set <Code>X_ENABLE_READS=true</Code> only if
+          you want live X analytics and mentions, which cost money per post read.
+        </>,
+      ],
+      links: [{ label: "X developer portal", href: PLATFORM_INFO.x.developerConsoleUrl }],
+    }),
+  ];
+
+  const readyCount = services.filter((s) => s.status === "ready").length;
+
+  return (
+    <>
+      <PageHeader
+        title="Setup"
+        description="What's configured, what's still demo, and how to switch each part to live. Keys go in your Vercel project's environment variables; this page only shows whether each one is set, never its value. Only admins can open it."
+        actions={<Badge tone={readyCount === services.length ? "good" : "neutral"}>{`${readyCount} of ${services.length} ready`}</Badge>}
+      />
+
+      <Card className="mb-6 p-5">
+        <dl className="grid gap-4 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-ink-2">App</dt>
+            <dd className="mt-0.5 font-semibold">{live ? "Live: invite-only sign-in, a private workspace each" : "Demo: nothing is saved"}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-2">Public URL</dt>
+            <dd className="mt-0.5 font-mono text-[13px] break-all">{base}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-2">Change the public URL</dt>
+            <dd className="mt-0.5">
+              Set <Code>APP_URL</Code> if you use a custom domain. Redirect URIs below follow it.
+            </dd>
+          </div>
+        </dl>
+      </Card>
+
+      <ol className="flex flex-col gap-4">
+        {services.map((s, i) => {
+          const presence = envPresence(s.env);
+          const optional = envPresence(s.optionalEnv ?? []);
+          return (
+            <li key={s.id} id={s.id}>
+              {s.aliases?.map((alias) => <span key={alias} id={alias} aria-hidden />)}
+              <Card className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    {s.icon ? (
+                      <PlatformIcon platform={s.icon} size={28} />
+                    ) : (
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold text-ink-2">
+                        {i + 1}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <h2 className="font-semibold">{s.title}</h2>
+                      <p className="mt-0.5 max-w-2xl text-sm text-ink-2">{s.unlocks}</p>
+                      <p className="mt-1 text-xs text-ink-3">Cost: {s.cost}</p>
+                    </div>
+                  </div>
+                  <StatusBadge status={s.status} note={s.statusNote} />
+                </div>
+
+                <div className="mt-4 grid gap-5 lg:grid-cols-[1fr_16rem]">
+                  <div className="flex min-w-0 flex-col gap-4">
+                    <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-ink-2 marker:text-ink-3">
+                      {s.steps.map((step, n) => (
+                        <li key={n}>{step}</li>
+                      ))}
+                    </ol>
+                    {s.note ? (
+                      <p className="flex gap-2 rounded-lg border border-line bg-surface-2 p-3 text-sm text-ink-2">
+                        <Info className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
+                        <span>{s.note}</span>
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    <ul className="flex flex-col gap-1.5" aria-label={`${s.title} environment variables`}>
+                      {presence.map((e) => (
+                        <li key={e.name} className="flex items-center gap-2 font-mono text-xs">
+                          {e.set ? (
+                            <CircleCheck className="size-3.5 text-good" aria-label="set" />
+                          ) : (
+                            <CircleDashed className="size-3.5 text-ink-3" aria-label="not set" />
+                          )}
+                          {e.name}
+                        </li>
+                      ))}
+                      {optional.map((e) => (
+                        <li key={e.name} className="flex items-center gap-2 font-mono text-xs text-ink-3">
+                          {e.set ? (
+                            <CircleCheck className="size-3.5 text-good" aria-label="set" />
+                          ) : (
+                            <CircleDashed className="size-3.5" aria-label="not set" />
+                          )}
+                          {e.name} <span className="font-sans">(optional)</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-col gap-1">
+                      {s.links.map((l) => (
+                        <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-accent-text hover:underline">
+                          {l.label}
+                          <ExternalLink className="size-3.5" aria-hidden />
+                        </a>
+                      ))}
+                      {s.icon ? (
+                        <Link href="/accounts?connect=1" className="text-sm text-accent-text hover:underline">
+                          Connect on the Accounts page
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}

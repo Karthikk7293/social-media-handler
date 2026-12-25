@@ -31,7 +31,18 @@ export default function PrivacyPage() {
       body: (
         <dl>
           <dt>Your sign-in details</dt>
-          <dd>When you sign in with Google, we receive your name and email address, and use them to check that you&apos;re allowed in.</dd>
+          <dd>
+            When you sign in with Google, we receive your name, email address and profile picture. We use them to check that
+            you&apos;re invited (sign-in is invite-only for now) and to show who&apos;s signed in, and we keep them with the dates you
+            first and last signed in.
+          </dd>
+
+          <dt>Your workspace</dt>
+          <dd>
+            Everyone who signs in gets a private workspace. Your connected accounts, posts, analytics and inbox markers belong to
+            it, and nobody else who signs in can see them. The app shows admins the early-access list, but gives them no way to
+            open your workspace.
+          </dd>
 
           <dt>Connected accounts</dt>
           <dd>
@@ -65,11 +76,19 @@ export default function PrivacyPage() {
             isn&apos;t stored.
           </dd>
 
+          <dt>Security log</dt>
+          <dd>
+            A record of security events: signing in and out, refused sign-ins, connecting or disconnecting an account, publishing or
+            deleting a post, and renaming or deleting a workspace. Each entry holds the time, the event and random ids for your user
+            and workspace, never tokens or post text. Entries are deleted automatically after 180 days.
+          </dd>
+
           <dt>Cookies</dt>
           <dd>
-            Only two, both httpOnly: a session cookie that keeps you signed in (for up to 30 days, or until you sign out), and a
-            short-lived cookie that protects the sign-in and account-connection steps and expires after 10 minutes. There are no
-            advertising or tracking cookies.
+            Only these, all httpOnly: a session cookie that keeps you signed in (for up to 30 days, or until you sign out), a
+            short-lived cookie that protects the sign-in and account-connection steps and expires after 10 minutes, and, if you
+            choose &ldquo;Try the demo&rdquo;, a cookie that shows you the sample data for a day. There are no advertising or
+            tracking cookies.
           </dd>
 
           <dt>Request logs</dt>
@@ -84,7 +103,7 @@ export default function PrivacyPage() {
         <>
           <p>Only to provide the features you use:</p>
           <ul>
-            <li>to sign you in and keep the workspace private;</li>
+            <li>to sign you in and keep your workspace private to you;</li>
             <li>to publish what you write and schedule, to the accounts you choose;</li>
             <li>to show your analytics, reports and inbox, and to send the replies you write;</li>
             <li>to keep the service secure and prevent abuse; and</li>
@@ -111,8 +130,8 @@ export default function PrivacyPage() {
               <strong>Vercel</strong>: hosting the app.
             </li>
             <li>
-              <strong>MongoDB Atlas</strong>: the database (connected accounts and their encrypted tokens, posts, analytics, inbox
-              read markers and the early-access list).
+              <strong>MongoDB Atlas</strong>: the database (your user record and workspace, connected accounts and their
+              encrypted tokens, posts, analytics, inbox read markers, the security log and the early-access list).
             </li>
             <li>
               <strong>Cloudinary</strong>: storing and processing the images and videos you upload.
@@ -185,17 +204,26 @@ export default function PrivacyPage() {
         <>
           <ul>
             <li>
-              <strong>Connected accounts</strong> (profile details and tokens): until you disconnect the account. Its stored
-              analytics are deleted at the same time.
+              <strong>Your account and workspace</strong>: until you delete them. Settings → &ldquo;Delete my account and
+              data&rdquo; in the app deletes your account and everything in your workspace at once.
             </li>
             <li>
-              <strong>Posts and schedules</strong>: until you delete them, or ask us to delete your data.
+              <strong>Connected accounts</strong> (profile details and tokens): until you disconnect the account or delete your
+              account. Its stored analytics are deleted at the same time.
             </li>
             <li>
-              <strong>Uploaded media</strong>: kept in our media storage until we delete it at your request.
+              <strong>Posts and schedules</strong>: until you delete them or your account.
             </li>
             <li>
-              <strong>Inbox read markers</strong>: until you ask us to delete your data.
+              <strong>Uploaded media</strong>: kept in our media storage until you delete your account, or we delete it at your
+              request.
+            </li>
+            <li>
+              <strong>Inbox read markers</strong>: until you delete your account.
+            </li>
+            <li>
+              <strong>Security log</strong>: 180 days, then deleted automatically. Entries hold ids only, which no longer lead to
+              you once your account is deleted.
             </li>
             <li>
               <strong>Early-access sign-ups</strong>: until you ask us to remove you, or until we no longer need them to contact
@@ -207,7 +235,7 @@ export default function PrivacyPage() {
           </ul>
           <p>
             Copies in backups may remain for a limited time until those backups expire.{" "}
-            <Link href="/data-deletion">Data deletion</Link> explains how to remove your data yourself or ask us to.
+            <Link href="/data-deletion">Data deletion</Link> explains how to delete your data yourself or ask us to.
           </p>
         </>
       ),
@@ -216,11 +244,18 @@ export default function PrivacyPage() {
       id: "security",
       title: "Security",
       body: (
-        <p>
-          Platform tokens are encrypted with AES-256-GCM before they&apos;re stored. Sign-in is with Google and limited to allowed
-          email addresses, session cookies are httpOnly, and the app is served over HTTPS. No system is perfectly secure; if a
-          breach affects your data, we&apos;ll tell you as the law requires.
-        </p>
+        <>
+          <p>
+            Each person&apos;s data is kept in their own workspace, and every request is checked against the signed-in person
+            before any data is read or changed. Platform tokens are encrypted with AES-256-GCM before they&apos;re stored. Sign-in
+            is with Google and invite-only; session cookies are signed and httpOnly, and you can sign out of every device at once
+            in Settings. The app is served over HTTPS with strict security headers, including a Content Security Policy and a
+            ban on being framed by other sites.
+          </p>
+          <p>
+            No system is perfectly secure; if a breach affects your data, we&apos;ll tell you as the law requires.
+          </p>
+        </>
       ),
     },
     {
@@ -229,8 +264,9 @@ export default function PrivacyPage() {
       body: (
         <>
           <p>
-            You can ask us for access to your personal data, and to correct or delete it. You can withdraw a consent you gave at
-            any time, for example by disconnecting an account.
+            You can delete your account and all your data yourself, at any time, under Settings in the app. You can also ask us
+            for access to your personal data, and to correct or delete it. You can withdraw a consent you gave at any time, for
+            example by disconnecting an account.
           </p>
           <p>Depending on where you live, the law may give you more rights:</p>
           <ul>
@@ -300,7 +336,8 @@ export default function PrivacyPage() {
       intro={
         <p>
           What {SITE_NAME} collects, why, who processes it, and how to have it deleted. In short: we collect what&apos;s needed to
-          run the features you use, we encrypt your platform tokens, and we never sell your data or use it for advertising.
+          run the features you use, your workspace is private to you, we encrypt your platform tokens, you can delete
+          everything yourself, and we never sell your data or use it for advertising.
         </p>
       }
       sections={sections}

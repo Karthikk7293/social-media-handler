@@ -8,7 +8,8 @@ import { PLATFORM_INFO } from "@/lib/platforms/meta";
  * the inbox still shows), and for read state that couldn't be loaded.
  */
 export function InboxNotices({ statuses, readStateError }: { statuses: InboxPlatformStatus[]; readStateError: boolean }) {
-  const failing = statuses.flatMap((s) => s.accounts.filter((a) => a.error).map((a) => ({ ...a, fixHref: s.fixHref })));
+  // Only live accounts can fail to load, and those are fixed on Accounts.
+  const failing = statuses.flatMap((s) => s.accounts.filter((a) => a.error));
   if (failing.length === 0 && !readStateError) return null;
 
   return (
@@ -21,7 +22,7 @@ export function InboxNotices({ statuses, readStateError }: { statuses: InboxPlat
               Couldn&apos;t load {PLATFORM_INFO[account.platform].name} ({account.name}).
             </strong>{" "}
             <span className="break-words">{account.error}</span>{" "}
-            <Link href={account.fixHref} className="font-medium text-accent-text underline underline-offset-2">
+            <Link href="/accounts" className="font-medium text-accent-text underline underline-offset-2">
               Check the connection on Accounts
             </Link>
           </p>

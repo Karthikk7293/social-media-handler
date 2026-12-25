@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { googleSignInUrl } from "@/lib/auth/google";
-import { beginOAuth, safeReturnTo } from "@/lib/auth/oauth-state";
-import { appUrl, flags } from "@/lib/env";
+import { googleSignInUrl } from "@/server/auth/google";
+import { beginOAuth, safeReturnTo } from "@/server/auth/oauth-state";
+import { appUrl, flags } from "@/server/env";
 
 /** Starts Google sign-in. */
 export async function GET(request: NextRequest) {
-  if (!flags.auth()) return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (!flags.live()) return NextResponse.redirect(new URL("/dashboard", request.url));
 
   const next = safeReturnTo(request.nextUrl.searchParams.get("next"));
 

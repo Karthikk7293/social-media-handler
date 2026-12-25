@@ -1,5 +1,5 @@
 import "server-only";
-import { appUrl } from "./env";
+import { appUrl } from "../server/env";
 
 /** What search engines and link previews say about the app. One place, so every surface stays in step. */
 export const SITE_NAME = "Social Media Handler";

@@ -1,21 +1,23 @@
 import { redirect } from "next/navigation";
 import { after, type NextRequest } from "next/server";
-import { saveConnectedAccount } from "@/lib/accounts";
-import { syncAccountMetrics } from "@/lib/analytics/sync";
-import { finishOAuth } from "@/lib/auth/oauth-state";
-import { UnauthorizedError, authorize } from "@/lib/auth/session";
-import { appUrl, config, flags } from "@/lib/env";
-import { safeErrorText } from "@/lib/platforms/google-x-mapping";
+import { saveConnectedAccount } from "@/server/repositories/accounts";
+import { recordAudit } from "@/server/repositories/audit";
+import { syncAccountMetrics } from "@/server/services/analytics-sync";
+import { finishOAuth } from "@/server/auth/oauth-state";
+import { UnauthorizedError, authorize, type Authorized } from "@/server/auth/viewer";
+import { appUrl, config } from "@/server/env";
+import { safeErrorText } from "@/server/platforms/google-x-mapping";
 import { PLATFORM_INFO, isPlatform } from "@/lib/platforms/meta";
-import { getAdapter } from "@/lib/platforms/registry";
+import { getAdapter } from "@/server/platforms/registry";
 import type { AccountId } from "@/lib/types";
 
 /**
- * Finishes connecting: verifies the state cookie, trades the code for
- * tokens, saves every account the platform returned (tokens encrypted;
- * reconnecting an account updates it) and starts a best-effort first sync of
- * each after the response. Errors go back to /accounts with a short message
- * that never includes tokens.
+ * Finishes connecting: checks who is calling, verifies the state cookie and
+ * that the same user started this flow, trades the code for tokens, saves
+ * every account the platform returned into that user's workspace (tokens
+ * encrypted; reconnecting an account updates it) and starts a best-effort
+ * first sync of each after the response. Errors go back to /accounts with a
+ * short message that never includes tokens or the provider's raw response.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ platform: string }> }) {
   const { platform } = await params;
@@ -25,18 +27,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const back = (query: Record<string, string>) => `/accounts?${new URLSearchParams(query)}`;
   const name = PLATFORM_INFO[platform].name;
 
-  let demo: boolean;
+  let auth: Authorized;
   try {
-    ({ demo } = await authorize());
+    auth = await authorize("workspace:write");
   } catch (err) {
     if (err instanceof UnauthorizedError) redirect("/login?next=%2Faccounts");
     throw err;
   }
-  if (demo || !flags.storage()) redirect(back({ error: "demo" }));
+  if (auth.demo) redirect(back({ error: "demo" }));
+  const { user, scope } = auth;
 
   // Checked before anything else in the query is trusted, provider error text included.
+  // The flow must also have been started by this user: a callback link sent to
+  // someone else can't attach an account to their workspace.
   const flow = await finishOAuth(`connect:${platform}`, search.get("state"));
-  if (!flow) redirect(back({ error: "state", platform }));
+  if (!flow || flow.uid !== user.userId) redirect(back({ error: "state", platform }));
 
   const providerError = search.get("error");
   if (providerError) {
@@ -63,11 +68,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       codeVerifier: flow.codeVerifier,
     });
     if (results.length === 0) throw new Error(`There was no ${name} account to connect.`);
-    for (const result of results) saved.push(await saveConnectedAccount(platform, result));
+    for (const result of results) saved.push(await saveConnectedAccount(scope, platform, result));
   } catch (err) {
     failure = safeErrorText(err, `${name} couldn't be connected.`);
     console.error(`[connect] ${platform} failed:`, failure);
   }
+
+  // One entry per saved account, even when a later one failed. The platform only: no handles or tokens.
+  for (let i = 0; i < saved.length; i++) {
+    await recordAudit("account.connect", { userId: user.userId, workspaceId: scope.workspaceId }, platform);
+  }
+
   if (failure) {
     const query: Record<string, string> = { error: "connect", platform, message: failure };
     // Facebook can return several Pages; say how many made it before the failure.
@@ -80,7 +91,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     after(async () => {
       for (const accountId of saved) {
         try {
-          await syncAccountMetrics(accountId);
+          await syncAccountMetrics(scope, accountId);
         } catch (err) {
           console.error(`[connect] first sync of a ${platform} account failed:`, safeErrorText(err));
         }

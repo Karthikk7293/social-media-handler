@@ -1,14 +1,14 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { reportCsv, reportFilename } from "@/lib/analytics/aggregate";
-import { getReport } from "@/lib/analytics/service";
-import { authorize, UnauthorizedError } from "@/lib/auth/session";
+import { getReport } from "@/server/services/analytics";
+import { authorize, ForbiddenError, UnauthorizedError } from "@/server/auth/viewer";
 import type { RangeDays } from "@/lib/range";
 
 const Query = z.object({
   range: z.enum(["7", "30", "90"]).default("30"),
   platform: z.enum(["all", "instagram", "facebook", "youtube", "x"]).default("all"),
-  // `${platform}:${externalId}`; checked against the accounts in scope by the service.
+  // `${platform}:${externalId}`; the service only matches it against the caller's own accounts.
   account: z
     .string()
     .max(200)
@@ -18,14 +18,18 @@ const Query = z.object({
 
 /**
  * GET /api/reports/export?range=30&platform=all&account=...
- * The report's daily numbers as CSV: one row per account per day. Accounts
- * whose platform isn't live export demo numbers, and the file name says so.
+ * The report's daily numbers as CSV: one row per account per day, from the
+ * caller's own workspace only (getReport decides by the viewer). A demo
+ * viewer, and accounts whose platform isn't live, export demo numbers, and
+ * the file name says so. Text cells are defused against spreadsheet formulas
+ * (csvCell).
  */
 export async function GET(request: NextRequest) {
   try {
-    await authorize();
+    await authorize("workspace:read");
   } catch (err) {
     if (err instanceof UnauthorizedError) return Response.json({ error: err.message }, { status: 401 });
+    if (err instanceof ForbiddenError) return Response.json({ error: err.message }, { status: 403 });
     throw err;
   }
 

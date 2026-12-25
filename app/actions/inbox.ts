@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { authorize, UnauthorizedError } from "@/lib/auth/session";
+import { authorize, ForbiddenError, UnauthorizedError, type Authorized, type DemoViewer, type Permission } from "@/server/auth/viewer";
 import {
   ACCOUNT_ID_PATTERN,
   INBOX_ID_PATTERN,
@@ -13,25 +13,26 @@ import {
   replyLimit,
 } from "@/lib/inbox/filter";
 import {
-  clearInboxCache,
   InboxInputError,
+  logInboxError,
+  refreshInbox,
   replyToItem,
   safeErrorMessage,
   setReadState,
-} from "@/lib/inbox/service";
-import { NotImplementedError, PlatformApiError } from "@/lib/platforms/adapter";
+} from "@/server/services/inbox";
+import { NotImplementedError, PlatformApiError } from "@/server/platforms/adapter";
 import { PLATFORM_INFO, countChars } from "@/lib/platforms/meta";
 import type { AccountId, ActionResult, InboxKind, InboxReply } from "@/lib/types";
 
 /**
- * Inbox mutations. Every action checks the session first, validates its
- * input, and does nothing real for demo items: it answers
- * `{ ok: true, demo: true }` so the UI can say so.
+ * Inbox mutations. Each one is a public endpoint: it checks who is calling
+ * (authorize), validates its input, and only then acts, inside the caller's
+ * own workspace. Demo viewers get `{ ok: true, demo: true }` and nothing is
+ * saved or sent. Nothing returned carries tokens or raw platform payloads.
  */
 
-const DEMO_WORKSPACE = "This is the demo workspace, so nothing is saved or sent. Add your keys on the Setup page to go live.";
-
-const itemId = z.string().regex(INBOX_ID_PATTERN, "That conversation id isn't valid.");
+/** Ids are `${platform}:${externalId}`, at most ~210 characters; checked for length before the pattern. */
+const itemId = z.string().max(220, "That conversation id isn't valid.").regex(INBOX_ID_PATTERN, "That conversation id isn't valid.");
 
 const markReadInput = z.object({
   ids: z.array(itemId).min(1, "Pick at least one conversation.").max(200, "Too many conversations at once (200 max)."),
@@ -41,9 +42,9 @@ const markReadInput = z.object({
 const replyInput = z
   .object({
     itemId,
-    accountId: z.string().regex(ACCOUNT_ID_PATTERN, "That account id isn't valid."),
+    accountId: z.string().max(220, "That account id isn't valid.").regex(ACCOUNT_ID_PATTERN, "That account id isn't valid."),
     kind: z.enum(INBOX_KINDS as [InboxKind, ...InboxKind[]]),
-    replyTarget: z.string().regex(REPLY_TARGET_PATTERN, "That conversation can't be replied to."),
+    replyTarget: z.string().max(300, "That conversation can't be replied to.").regex(REPLY_TARGET_PATTERN, "That conversation can't be replied to."),
     // Hard cap before counting; the per-platform limit is checked below.
     text: z.string().max(20_000, "That reply is too long.").transform((t) => t.trim()),
   })
@@ -73,35 +74,41 @@ function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Something in that request isn't valid.";
 }
 
-async function checkAuth(): Promise<{ demo: boolean } | { error: string }> {
+/** Why nothing was saved or sent, for a demo viewer. */
+function demoNote(viewer: DemoViewer): string {
+  return viewer.reason === "visitor"
+    ? "This is the demo, so nothing is saved or sent. Sign in to use your own accounts."
+    : "This is the demo workspace, so nothing is saved or sent. Add your keys on the Setup page to go live.";
+}
+
+/** authorize(), with "not signed in" and "not allowed" turned into an error the UI can show. */
+async function checkAuth(permission: Permission): Promise<Authorized | { error: string }> {
   try {
-    const { demo } = await authorize();
-    return { demo };
+    return await authorize(permission);
   } catch (err) {
-    if (err instanceof UnauthorizedError) return { error: err.message };
+    if (err instanceof UnauthorizedError || err instanceof ForbiddenError) return { error: err.message };
     throw err;
   }
 }
 
-/** Marks conversations read or unread. Only live items are saved. */
+/** Marks conversations read or unread. Only items of the workspace's live accounts are saved. */
 export async function markReadAction(ids: string[], read: boolean): Promise<ActionResult<{ saved: number }>> {
-  const auth = await checkAuth();
+  const auth = await checkAuth("workspace:write");
   if ("error" in auth) return { ok: false, error: auth.error };
 
   const parsed = markReadInput.safeParse({ ids, read });
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
-  if (auth.demo) return { ok: true, demo: true, message: DEMO_WORKSPACE };
+  if (auth.demo) return { ok: true, demo: true, message: demoNote(auth.viewer) };
 
   try {
-    const { saved } = await setReadState(parsed.data.ids, parsed.data.read);
+    const { saved } = await setReadState(auth.scope, parsed.data.ids, parsed.data.read);
     if (saved === 0) {
       return { ok: true, demo: true, message: "These are demo items, so their read state isn't saved." };
     }
     revalidatePath("/inbox");
     return { ok: true, demo: false, data: { saved } };
   } catch (err) {
-    if (err instanceof UnauthorizedError) return { ok: false, error: err.message };
-    console.error("[inbox] markRead failed", err);
+    logInboxError("saving read state failed", err);
     return { ok: false, error: "Couldn't save the read state. Try again." };
   }
 }
@@ -115,9 +122,9 @@ export interface ReplyActionInput {
   text: string;
 }
 
-/** Replies to a comment, message or mention on its platform, from the account it belongs to. */
+/** Replies to a comment, message or mention on its platform, from the workspace account it belongs to. */
 export async function replyAction(input: ReplyActionInput): Promise<ActionResult<{ reply: InboxReply }>> {
-  const auth = await checkAuth();
+  const auth = await checkAuth("workspace:write");
   if ("error" in auth) return { ok: false, error: auth.error };
 
   const parsed = replyInput.safeParse(input);
@@ -125,22 +132,23 @@ export async function replyAction(input: ReplyActionInput): Promise<ActionResult
   const platform = parseInboxId(parsed.data.itemId)!.platform;
   const name = PLATFORM_INFO[platform].name;
 
+  if (auth.demo) {
+    return { ok: true, demo: true, message: `Demo: the reply wasn't sent to ${name}. ${demoNote(auth.viewer)}` };
+  }
+
   try {
-    // Also checks the account is a connected one (live) or a demo one (demo), and sends nothing for demo items.
-    const outcome = await replyToItem(parsed.data);
-    if (outcome.demo && auth.demo) {
-      return { ok: true, demo: true, message: `Demo: the reply wasn't sent to ${name}. ${DEMO_WORKSPACE}` };
-    }
+    // Checks the account is one of this workspace's live accounts (or a demo
+    // account for a platform that isn't live, where nothing is sent).
+    const outcome = await replyToItem(auth.scope, parsed.data);
     if (outcome.demo) {
-      const reason = outcome.reason.replace(/^Demo (data|numbers)\.\s*/i, "");
+      const reason = outcome.reason.replace(/^(Demo (data|numbers)|Sample data)\.\s*/i, "");
       return { ok: true, demo: true, message: `Demo: this ${name} item is sample data, so the reply wasn't sent. ${reason}`.trim() };
     }
     revalidatePath("/inbox");
     return { ok: true, demo: false, data: { reply: outcome.reply }, message: `Reply sent on ${name}.` };
   } catch (err) {
-    if (err instanceof UnauthorizedError) return { ok: false, error: err.message };
     if (err instanceof InboxInputError) return { ok: false, error: err.message };
-    console.error(`[inbox] reply on ${platform} failed`, err);
+    logInboxError(`reply on ${platform} failed`, err);
     if (err instanceof PlatformApiError && err.authError) {
       return { ok: false, error: `${name} needs to be reconnected on the Accounts page before you can reply.` };
     }
@@ -151,11 +159,11 @@ export async function replyAction(input: ReplyActionInput): Promise<ActionResult
   }
 }
 
-/** Fetches every live platform again, skipping the short-lived cache. */
+/** Fetches the workspace's live accounts again, skipping the short-lived cache. */
 export async function refreshInboxAction(): Promise<ActionResult> {
-  const auth = await checkAuth();
+  const auth = await checkAuth("workspace:read");
   if ("error" in auth) return { ok: false, error: auth.error };
-  clearInboxCache();
+  if (!auth.demo) refreshInbox(auth.scope);
   revalidatePath("/inbox");
   return { ok: true, demo: auth.demo };
 }

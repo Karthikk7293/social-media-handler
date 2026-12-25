@@ -9,6 +9,31 @@
 import { PLATFORM_INFO, PLATFORMS } from "./platforms/meta.ts";
 import type { Platform, PlatformState, WorkspaceMode } from "./types.ts";
 
+/**
+ * Who is looking at the Accounts page and the pop-up:
+ * - "setup": the app isn't configured yet, so everyone gets the demo; the
+ *   way forward is adding keys on the Setup page.
+ * - "visitor": the app is live and a signed-out visitor chose "Try the demo";
+ *   the way forward is signing in (or asking for early access), never OAuth.
+ * - "user": a signed-in person with their own workspace.
+ */
+export type AccountsAudience = "setup" | "visitor" | "user";
+
+export function accountsAudience(mode: Pick<WorkspaceMode, "auth" | "storage">): AccountsAudience {
+  if (mode.storage) return "user";
+  return mode.auth ? "visitor" : "setup";
+}
+
+/** Sign in and come back to the Accounts page. */
+export const SIGN_IN_TO_CONNECT_HREF = "/login?next=%2Faccounts";
+/** Sign-in is invite-only for now: everyone else asks for early access. */
+export const EARLY_ACCESS_HREF = "/signup";
+
+/** The Setup page (admins, or everyone while the app isn't configured), at a platform's card when given. */
+export function setupHref(platform?: Platform): string {
+  return platform ? `/setup#${platform}` : "/setup";
+}
+
 export interface AddAccountFeature {
   label: string;
   /** Only with X's paid reads. */
@@ -16,9 +41,9 @@ export interface AddAccountFeature {
 }
 
 export type AddAccountAction =
-  /** Demo workspace: nothing can be connected yet. */
+  /** Nothing can be connected from here right now; the pop-up's notice or the row's note says why. */
   | { kind: "disabled"; label: string }
-  /** The platform's developer app keys are missing: go to its card on the Setup page. */
+  /** The platform's developer app keys are missing: go to its card on the Setup page (people who can see it only). */
   | { kind: "keys"; label: string; href: string }
   /** Keys are there, no account yet. A full-page navigation: it leaves for the platform's consent screen. */
   | { kind: "connect"; label: string; href: string }
@@ -39,16 +64,34 @@ export interface AddAccountOption {
   connected: number;
   /** Connected accounts whose last request failed. */
   needsAttention: number;
-  /** One more line when it matters: how to pick another account, or why X numbers are still demo. */
+  /** One more line when it matters: how to pick another account, why X numbers are still demo, or why connecting is off. */
   note: string | null;
   action: AddAccountAction;
 }
 
+export interface AddAccountLink {
+  href: string;
+  label: string;
+}
+
+/** The pop-up's banner while nothing can be connected (both demo audiences). */
+export interface AddAccountNotice {
+  title: string;
+  body: string;
+  /** App pages only, never a connect URL. The first is the main way forward. */
+  links: AddAccountLink[];
+}
+
 export interface AddAccountData {
-  /** The whole workspace is demo: nothing can be connected until it's live. */
+  audience: AccountsAudience;
+  /** Nothing can be connected (a demo audience): same as audience !== "user". */
   demo: boolean;
   /** Real connected accounts across every platform. */
   connected: number;
+  /** Shown above the list for the demo audiences, null for a signed-in user. */
+  notice: AddAccountNotice | null;
+  /** One line under the pop-up's title. */
+  description: string;
   /** One per platform, in PLATFORMS order. */
   options: AddAccountOption[];
 }
@@ -96,17 +139,54 @@ const ADD_ANOTHER: Record<Platform, string> = {
   x: "X connects the account signed in on x.com. Switch accounts there first.",
 };
 
+function noticeFor(audience: AccountsAudience): AddAccountNotice | null {
+  switch (audience) {
+    case "setup":
+      return {
+        title: "This is the demo workspace, so connecting is off.",
+        body: "Add sign-in, MongoDB and the encryption key, then connect your real accounts here.",
+        links: [{ href: setupHref(), label: "Add your keys to go live" }],
+      };
+    case "visitor":
+      return {
+        title: "You're trying the demo, so connecting is off.",
+        body: "Sign in to connect your own accounts. No invite yet? Join early access.",
+        links: [
+          { href: SIGN_IN_TO_CONNECT_HREF, label: "Sign in" },
+          { href: EARLY_ACCESS_HREF, label: "Join early access" },
+        ],
+      };
+    case "user":
+      return null;
+  }
+}
+
+function descriptionFor(audience: AccountsAudience, connected: number): string {
+  if (audience === "setup") return "Instagram, Facebook Pages, YouTube and X, several accounts each. Connecting starts once the workspace is live.";
+  if (audience === "visitor") return "Instagram, Facebook Pages, YouTube and X, several accounts each. Sign in to connect your own.";
+  return connected > 0
+    ? `${connected} ${connected === 1 ? "account" : "accounts"} connected. Add as many as you manage; each one syncs and can be removed on its own.`
+    : "Connect the Instagram, Facebook Pages, YouTube and X accounts you manage. You can add several per platform.";
+}
+
+/**
+ * `canSetup`: the viewer may open the Setup page (an admin). Without it, a
+ * platform whose app keys are missing shows as not available yet instead of
+ * linking to a page they can't open. Only matters for a signed-in user.
+ */
 export function getAddAccountOptions(
-  mode: Pick<WorkspaceMode, "storage" | "platforms">,
-  opts: { xReadsOn?: boolean } = {},
+  mode: Pick<WorkspaceMode, "auth" | "storage" | "platforms">,
+  opts: { xReadsOn?: boolean; canSetup?: boolean } = {},
 ): AddAccountData {
-  const demo = !mode.storage;
+  const audience = accountsAudience(mode);
+  const demo = audience !== "user";
   const xReadsOn = opts.xReadsOn ?? false;
+  const canSetup = opts.canSetup ?? false;
 
   const options = PLATFORMS.map((platform): AddAccountOption => {
     const pm = mode.platforms[platform];
     const name = PLATFORM_INFO[platform].name;
-    // In the demo workspace these lists hold nothing real, whatever the state says.
+    // For a demo audience these lists hold nothing real, whatever the state says.
     const accounts = demo ? [] : pm.accounts;
 
     let action: AddAccountAction;
@@ -114,7 +194,12 @@ export function getAddAccountOptions(
     if (demo) {
       action = { kind: "disabled", label: "Connect" };
     } else if (pm.state === "needs-app-keys") {
-      action = { kind: "keys", label: `Add ${name} keys`, href: `/settings#${platform}` };
+      if (canSetup) {
+        action = { kind: "keys", label: `Add ${name} keys`, href: setupHref(platform) };
+      } else {
+        action = { kind: "disabled", label: "Connect" };
+        note = `Connecting ${name} isn't available on this app yet.`;
+      }
     } else if (pm.state === "connected" && accounts.length > 0) {
       action = { kind: "add", label: "Add another", href: `/api/connect/${platform}?add=1`, manageHref: `/accounts#${platform}` };
       note =
@@ -139,5 +224,6 @@ export function getAddAccountOptions(
     };
   });
 
-  return { demo, connected: options.reduce((sum, o) => sum + o.connected, 0), options };
+  const connected = options.reduce((sum, o) => sum + o.connected, 0);
+  return { audience, demo, connected, notice: noticeFor(audience), description: descriptionFor(audience, connected), options };
 }

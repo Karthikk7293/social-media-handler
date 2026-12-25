@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { appUrl } from "@/lib/env";
+import { appUrl } from "@/server/env";
 
 /**
  * Crawlers may fetch every page so they can see each one's robots meta tag:

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarDays, SquarePen } from "lucide-react";
 import { pointsFor, type PeriodSummary, type SourceInfo } from "@/lib/analytics/aggregate";
-import { getOverview, getTopPosts, type PlatformGroup } from "@/lib/analytics/service";
+import { getOverview, getTopPosts, type PlatformGroup } from "@/server/services/analytics";
+import { requireViewer } from "@/server/auth/viewer";
 import { formatCompact, formatPercent } from "@/lib/format";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";
@@ -16,7 +17,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { AnalyticsFilters } from "@/components/analytics/filters";
 import { hrefWith } from "@/components/analytics/format";
 import { MetricChart } from "@/components/analytics/metric-chart";
-import { PlatformBreakdown, demoBadgeHref, type BreakdownGroup } from "@/components/analytics/platform-breakdown";
+import { PlatformBreakdown, type BreakdownGroup } from "@/components/analytics/platform-breakdown";
 import { formatPeriod } from "@/components/analytics/range-picker";
 import { SegmentedLinks } from "@/components/analytics/segmented-links";
 import { SummaryTiles } from "@/components/analytics/summary-tiles";
@@ -42,7 +43,7 @@ function parseMetric(value: string | undefined): MetricKey {
 /** One badge text for several demo platforms. */
 function demoReason(sources: SourceInfo[]): { reason: string; href: string } {
   const reasons = new Set(sources.map((s) => s.reason));
-  if (reasons.size === 1) return { reason: sources[0].reason, href: demoBadgeHref(sources[0]) };
+  if (reasons.size === 1) return { reason: sources[0].reason, href: sources[0].href };
   return { reason: "Demo data. Connect your accounts on the Accounts page to see real numbers.", href: "/accounts?connect=1" };
 }
 
@@ -59,6 +60,7 @@ function breakdownNote(summary: PeriodSummary, group: PlatformGroup, metric: Met
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireViewer();
   const sp = await searchParams;
   const range = parseRange(sp.range);
   const metric = parseMetric(first(sp.metric));

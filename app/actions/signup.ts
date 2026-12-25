@@ -1,13 +1,13 @@
 "use server";
 
 import { headers } from "next/headers";
-import { joinWaitlist } from "@/lib/waitlist";
+import { joinWaitlist } from "@/server/services/waitlist";
 import { clientIpFrom, normalizeEmail, readSignupForm, type SignupState } from "@/lib/waitlist-schema";
 
 /**
  * The early-access form (/signup). Public on purpose: anyone can join the
  * list, and joining never grants access to the workspace. Validation, the
- * honeypot and rate limiting live in lib/waitlist.ts.
+ * honeypot and rate limiting live in server/services/waitlist.ts.
  */
 export async function joinWaitlistAction(_previous: SignupState, formData: FormData): Promise<SignupState> {
   const raw = readSignupForm(formData);

@@ -1,16 +1,17 @@
 import { Receiver } from "@upstash/qstash";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { config, flags } from "@/lib/env";
-import { publishPost } from "@/lib/posts/publish";
-import { publishEndpoint, schedulePublish } from "@/lib/posts/scheduler";
-import { getPostDoc, setQstashMessageId } from "@/lib/posts/store";
+import { config } from "@/server/env";
+import { deliverPublishMessage } from "@/server/services/publishing";
+import { publishEndpoint } from "@/server/services/scheduler";
 
 export const maxDuration = 300;
 
 /**
  * QStash calls this at a scheduled post's time. Only signed QStash requests
- * are accepted (signature checked against this exact URL).
+ * are accepted (signature checked against this exact URL). The message is
+ * `{ postId, at }`; the workspace is read from the stored post, never from
+ * the request.
  *
  * Idempotent: the post is claimed atomically before publishing, and a
  * message for a post that's gone, already handled or rescheduled is
@@ -23,9 +24,6 @@ const messageSchema = z.object({
   postId: z.string().min(1).max(64),
   at: z.iso.datetime({ offset: true }),
 });
-
-/** A message may arrive this early and still count as on time. */
-const EARLY_GRACE_MS = 60_000;
 
 function done(body: Record<string, unknown>) {
   return NextResponse.json({ ok: true, ...body });
@@ -59,27 +57,8 @@ export async function POST(request: Request) {
     return done({ skipped: "bad-message" });
   }
 
-  if (!flags.storage()) return done({ skipped: "storage-off" });
-
   try {
-    const post = await getPostDoc(message.postId);
-    if (!post) return done({ skipped: "not-found" });
-    if (post.status !== "scheduled") return done({ skipped: `status-${post.status}` });
-    if (!post.scheduledAt || post.scheduledAt.toISOString() !== new Date(message.at).toISOString()) {
-      // Rescheduled since this message was queued; the newer message handles it.
-      return done({ skipped: "stale" });
-    }
-
-    const now = new Date();
-    if (post.scheduledAt.getTime() > now.getTime() + EARLY_GRACE_MS) {
-      // A relay hop (the post is more than QStash's max delay away): queue the next one.
-      const messageId = await schedulePublish(post._id, post.scheduledAt, now);
-      await setQstashMessageId(post._id, messageId);
-      return done({ relayed: true });
-    }
-
-    const outcome = await publishPost(post._id);
-    return done(outcome.status === "skipped" ? { skipped: outcome.reason } : { status: outcome.status });
+    return done(await deliverPublishMessage(message));
   } catch (err) {
     console.error("[api/publish] transient failure", err);
     return NextResponse.json({ error: "Temporary failure; QStash will retry." }, { status: 503 });

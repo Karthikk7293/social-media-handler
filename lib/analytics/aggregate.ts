@@ -18,6 +18,8 @@ export interface SourceInfo {
   state: PlatformState;
   /** Plain-language reason for the Demo badge; empty when live. */
   reason: string;
+  /** Where the Demo badge links to: the next step towards live numbers for this viewer. */
+  href: string;
 }
 
 /** An account as the analytics pages show it (no tokens). */
@@ -230,6 +232,25 @@ export function summarize(current: readonly DayPoint[], previous: readonly DayPo
   return { totals, previousTotals, changes: compareTotals(totals, previousTotals) };
 }
 
+/**
+ * Where a Demo badge sends this viewer. `canSetup` says whether they may open
+ * the Setup page (admins, and everyone before the app is configured); a
+ * visitor trying the demo signs in instead, and a member who can't add keys
+ * goes to Accounts.
+ */
+export function demoFixHref(platform: Platform, state: PlatformState, canSetup: boolean): string {
+  switch (state) {
+    case "not-connected":
+      return "/accounts?connect=1";
+    case "demo":
+      return canSetup ? "/setup" : "/login";
+    case "needs-app-keys":
+    case "connected":
+      // Missing app keys, or X with paid reads switched off: both are set on the Setup page.
+      return canSetup ? `/setup#${platform}` : "/accounts";
+  }
+}
+
 export function dataMix(sources: readonly Pick<SourceInfo, "live">[]): DataMix {
   const live = sources.filter((s) => s.live).length;
   if (live === 0) return "demo";
@@ -285,8 +306,11 @@ export function rankTopPosts(posts: readonly TopPost[], limit: number): TopPost[
 
 export type CsvCell = string | number | boolean | null | undefined;
 
-/** Characters that make a spreadsheet treat a text cell as a formula. */
-const FORMULA_START = /^[=+\-@\t\r]/;
+/**
+ * Characters that make a spreadsheet treat a text cell as a formula (OWASP's
+ * list, with the full-width forms some spreadsheets also accept).
+ */
+const FORMULA_START = /^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
 
 /**
  * One CSV field. Text that a spreadsheet would run as a formula gets a leading

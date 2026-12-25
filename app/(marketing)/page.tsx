@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { DeletedNotice } from "@/components/marketing/deleted-notice";
 import { BuiltRight } from "@/components/marketing/landing/built-right";
 import { FaqPreview } from "@/components/marketing/landing/faq-preview";
 import { Features } from "@/components/marketing/landing/features";
@@ -9,7 +11,7 @@ import { OG_IMAGE } from "@/components/marketing/landing/og";
 import { PostFormats } from "@/components/marketing/landing/post-formats";
 import { PricingTeaser } from "@/components/marketing/landing/pricing-teaser";
 import { ProductTour } from "@/components/marketing/landing/product-tour";
-import { appUrl, flags } from "@/lib/env";
+import { appUrl } from "@/server/env";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO, SITE_TITLE } from "@/lib/site";
 import "./landing.css";
 
@@ -71,9 +73,10 @@ function jsonLd(base: string) {
   };
 }
 
+/** /demo opens sample data for anyone: with the "Try the demo" cookie once the app is live, as the open demo before. */
+const TRY_THE_DEMO = { href: "/demo", label: "Try the demo" };
+
 export default function HomePage() {
-  // With Google sign-in on, /dashboard needs an account, so a demo link would only lead to the sign-in page.
-  const secondary = flags.auth() ? { href: "/pricing", label: "See pricing" } : { href: "/dashboard", label: "Open the demo" };
 
   return (
     <>
@@ -82,7 +85,11 @@ export default function HomePage() {
         // Escapes "<" so no string in the data can close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(appUrl())).replace(/</g, "\\u003c") }}
       />
-      <Hero secondary={secondary} />
+      {/* Reads ?deleted=1 in the browser, so this page stays static. */}
+      <Suspense fallback={null}>
+        <DeletedNotice />
+      </Suspense>
+      <Hero secondary={TRY_THE_DEMO} />
       <ProductTour />
       <HowItWorks />
       <Features />
@@ -90,7 +97,7 @@ export default function HomePage() {
       <BuiltRight repoUrl={SITE_REPO} />
       <PricingTeaser />
       <FaqPreview />
-      <FinalCta secondary={secondary} />
+      <FinalCta secondary={TRY_THE_DEMO} />
     </>
   );
 }

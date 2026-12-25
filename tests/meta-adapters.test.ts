@@ -47,7 +47,7 @@ import {
   type RawFbPost,
   type RawIgMedia,
   type RawInsight,
-} from "../lib/platforms/meta-mapping.ts";
+} from "../server/platforms/meta-mapping.ts";
 
 const IG = "instagram:17841400000000001";
 const FB = "facebook:100000000000001";

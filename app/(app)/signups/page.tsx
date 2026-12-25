@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CircleAlert, Database, Lock, UserPlus } from "lucide-react";
+import { CircleAlert, UserPlus } from "lucide-react";
 import { LocalTime } from "@/components/posts/local-time";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
-import { flags } from "@/lib/env";
+import { ForbiddenError, UnauthorizedError, requirePermission } from "@/server/auth/viewer";
 import { PLANS, planById } from "@/lib/pricing";
-import { listWaitlist, waitlistEnabled, type WaitlistOverview } from "@/lib/waitlist";
+import { listWaitlist, type WaitlistOverview } from "@/server/services/waitlist";
 import { ACCOUNT_RANGES } from "@/lib/waitlist-schema";
 
 export const metadata: Metadata = { title: "Sign-ups" };
@@ -91,16 +90,16 @@ function SignupTable({ overview }: { overview: WaitlistOverview }) {
 }
 
 /**
- * The early-access list, for the workspace owner. Shown only when sign-in is
- * on: in the open demo workspace anyone could read the names and emails.
+ * The early-access list: other people's names and emails, so admins only.
+ * Everyone else gets the 404 page. listWaitlist() checks again by itself.
  */
 export default async function SignupsPage() {
-  await requireUser();
+  await requirePermission("signups:view");
 
   const header = (
     <PageHeader
       title="Sign-ups"
-      description="People who joined the early-access list from /signup. Joining the list doesn't give anyone access to this workspace."
+      description="People who joined the early-access list from /signup. Joining doesn't let anyone sign in: add an address to ALLOWED_EMAILS to invite them."
       actions={
         <Link href="/signup" className={buttonClass("secondary", "md")}>
           <UserPlus className="size-4" aria-hidden />
@@ -110,46 +109,11 @@ export default async function SignupsPage() {
     />
   );
 
-  if (!flags.auth()) {
-    return (
-      <>
-        {header}
-        <Notice
-          icon={<Lock className="size-6" aria-hidden />}
-          title="Hidden until sign-in is on"
-          description="Anyone can open this workspace while Google sign-in isn't set up, so the list of names and emails isn't shown here. Set up sign-in to see it."
-          action={
-            <Link href="/settings" className={buttonClass("primary", "md")}>
-              Set up sign-in
-            </Link>
-          }
-        />
-      </>
-    );
-  }
-
-  if (!waitlistEnabled()) {
-    return (
-      <>
-        {header}
-        <Notice
-          icon={<Database className="size-6" aria-hidden />}
-          title="Sign-ups aren't being saved"
-          description="There's no database on this deployment, so the form answers without storing anything. Add MONGODB_URI and new sign-ups will be listed here."
-          action={
-            <Link href="/settings" className={buttonClass("primary", "md")}>
-              Open Setup
-            </Link>
-          }
-        />
-      </>
-    );
-  }
-
   let overview: WaitlistOverview;
   try {
     overview = await listWaitlist(LIMIT);
   } catch (err) {
+    if (err instanceof UnauthorizedError || err instanceof ForbiddenError) throw err;
     console.error("[signups] couldn't read the list:", err instanceof Error ? err.name : "unknown error");
     return (
       <>
@@ -158,6 +122,11 @@ export default async function SignupsPage() {
           icon={<CircleAlert className="size-6 text-bad" aria-hidden />}
           title="Couldn't read the sign-ups"
           description="The database didn't answer. Check MONGODB_URI on the Setup page and try again."
+          action={
+            <Link href="/setup#auth" className={buttonClass("secondary", "md")}>
+              Open Setup
+            </Link>
+          }
         />
       </>
     );

@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { authorize, UnauthorizedError } from "@/lib/auth/session";
-import { flags } from "@/lib/env";
-import { createSignedUpload } from "@/lib/media/cloudinary";
+import { authorize, ForbiddenError, UnauthorizedError, type Authorized } from "@/server/auth/viewer";
+import { flags } from "@/server/env";
+import { createSignedUpload } from "@/server/services/media";
 
 /**
- * Signs one browser-to-Cloudinary upload. Returns the public upload params
- * and their signature; the API secret stays here.
+ * Signs one browser-to-Cloudinary upload into the signed-in user's
+ * workspace folder. Returns the public upload params and their signature;
+ * the API secret stays here. Demo viewers get a refusal: their files stay
+ * in the browser.
  */
 
 const bodySchema = z.object({ kind: z.enum(["image", "video"]) }).strict();
@@ -24,19 +26,22 @@ function sameOrigin(request: NextRequest): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  let demo: boolean;
+  let auth: Authorized;
   try {
-    ({ demo } = await authorize());
+    auth = await authorize("workspace:write");
   } catch (err) {
     if (err instanceof UnauthorizedError) {
       return NextResponse.json({ error: err.message }, { status: 401, headers: noStore });
+    }
+    if (err instanceof ForbiddenError) {
+      return NextResponse.json({ error: err.message }, { status: 403, headers: noStore });
     }
     throw err;
   }
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "Cross-site request refused." }, { status: 403, headers: noStore });
   }
-  if (demo || !flags.media()) {
+  if (auth.demo || !flags.media()) {
     return NextResponse.json(
       { error: "Uploads are off: this workspace is in demo mode or Cloudinary isn't configured." },
       { status: 400, headers: noStore },
@@ -48,5 +53,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Say whether the file is an image or a video." }, { status: 400, headers: noStore });
   }
 
-  return NextResponse.json(createSignedUpload(parsed.data.kind), { headers: noStore });
+  return NextResponse.json(createSignedUpload(auth.scope, parsed.data.kind), { headers: noStore });
 }

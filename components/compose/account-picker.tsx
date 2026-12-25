@@ -70,11 +70,14 @@ export function AccountPicker({
   selected,
   onChange,
   demo,
+  visitor,
 }: {
   platforms: ComposerPlatform[];
   selected: AccountId[];
   onChange: (next: AccountId[]) => void;
   demo: boolean;
+  /** A visitor trying the demo of a live app (sign in, rather than add keys). */
+  visitor: boolean;
 }) {
   const known = new Set(platforms.flatMap((p) => p.accounts.map((a) => a.id)));
   const toggle = (id: AccountId) => onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
@@ -83,7 +86,16 @@ export function AccountPicker({
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
         Post to
-        {demo ? <DemoBadge reason="Demo accounts. Posting is simulated until sign-in, MongoDB and the encryption key are added and accounts are connected." /> : null}
+        {demo ? (
+          visitor ? (
+            <DemoBadge href="/login" reason="Sample accounts. Posting is simulated. Sign in to connect your own accounts." />
+          ) : (
+            <DemoBadge
+              href="/setup#auth"
+              reason="Demo accounts. Posting is simulated until sign-in, MongoDB and the encryption key are added and accounts are connected."
+            />
+          )
+        ) : null}
       </legend>
       {platforms.map((p) => {
         const info = PLATFORM_INFO[p.platform];

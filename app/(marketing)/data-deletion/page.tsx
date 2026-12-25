@@ -15,6 +15,23 @@ export default function DataDeletionPage() {
 
   const sections: LegalSection[] = [
     {
+      id: "delete-account",
+      title: "Delete your account and everything in it",
+      body: (
+        <>
+          <ol className="legal-note">
+            <li>Sign in and open Settings (Workspace &amp; privacy).</li>
+            <li>Choose &ldquo;Delete my account and data&rdquo;.</li>
+            <li>Type your email address to confirm, then choose Delete everything.</li>
+          </ol>
+          <p>
+            Your account and your whole workspace are deleted straight away, and you&apos;re signed out on every device. If
+            you&apos;re still invited, you can sign in again later and start with an empty workspace.
+          </p>
+        </>
+      ),
+    },
+    {
       id: "in-app",
       title: "Disconnect an account in the app",
       body: (
@@ -65,8 +82,9 @@ export default function DataDeletionPage() {
       body: (
         <>
           <p>
-            To have everything deleted, or just part of it, <ContactLink info={info} />. Tell us which accounts or data to delete,
-            or ask us to delete everything. For an early-access sign-up, write from the email address you joined with.
+            If you can&apos;t sign in any more, or want only part of your data deleted, <ContactLink info={info} />. Tell us which
+            accounts or data to delete, or ask us to delete everything. For an early-access sign-up, write from the email address
+            you joined with.
           </p>
           {info.contactEmail ? null : (
             <p>
@@ -91,11 +109,13 @@ export default function DataDeletionPage() {
             <li>its profile details and its encrypted OAuth tokens; and</li>
             <li>its stored analytics.</li>
           </ul>
-          <p>When you ask us to delete everything, also:</p>
+          <p>When you delete your account, or ask us to delete everything, also:</p>
           <ul>
+            <li>every connected account, its tokens and its analytics;</li>
             <li>the posts, drafts and schedules you created, and the media you uploaded;</li>
-            <li>your inbox read and replied markers; and</li>
-            <li>your early-access sign-up.</li>
+            <li>your inbox read and replied markers;</li>
+            <li>your workspace and your user record (name, email address and profile picture); and</li>
+            <li>your early-access sign-up, if you joined the list with the same email address.</li>
           </ul>
           <p>
             Posts already published to Instagram, Facebook, YouTube or X stay on those platforms. Delete them there if you want
@@ -115,6 +135,10 @@ export default function DataDeletionPage() {
               restore deleted data from them except to recover from an incident.
             </li>
             <li>Hashed IP addresses from the sign-up form are deleted automatically within an hour.</li>
+            <li>
+              Security log entries (the time, the event and random ids, never your email or content), including one recording
+              the deletion, are deleted automatically after 180 days.
+            </li>
             <li>Our hosting provider&apos;s short-term request logs expire on their own.</li>
             <li>We may keep a record that we handled your request, and anything the law requires us to keep.</li>
           </ul>
@@ -132,8 +156,8 @@ export default function DataDeletionPage() {
       path="/data-deletion"
       intro={
         <p>
-          How to remove {SITE_NAME}&apos;s access to your accounts and have your data deleted. You can do most of it yourself in a
-          minute, or ask us to do it for you.
+          How to remove {SITE_NAME}&apos;s access to your accounts and have your data deleted. You can delete everything yourself
+          in Settings in a minute, or ask us to do it for you.
         </p>
       }
       sections={sections}

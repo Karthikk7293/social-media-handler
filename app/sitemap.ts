@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { appUrl } from "@/lib/env";
+import { appUrl } from "@/server/env";
 
 /** The public pages. The app itself is private (noindex) and stays out. */
 const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "weekly" | "monthly" | "yearly" }[] = [

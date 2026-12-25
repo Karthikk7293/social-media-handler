@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { decryptWith, encryptWith, parseKey } from "../lib/crypto.ts";
+import { decryptWith, encryptWith, parseKey } from "../server/security/crypto.ts";
 import { formatCompact, formatDelta, formatPercent, percentChange } from "../lib/format.ts";
 import { addDays, daysBetween, parseRange, periodsFor } from "../lib/range.ts";
 import { countChars, isPlatform } from "../lib/platforms/meta.ts";
-import { safeReturnTo } from "../lib/auth/return-to.ts";
-import { signOAuthState, signSession, verifyOAuthState, verifySession } from "../lib/auth/token.ts";
-import { hashSeed, rngFor, seededRandom } from "../lib/demo/random.ts";
+import { safeReturnTo } from "../server/auth/return-to.ts";
+import { signOAuthState, signSession, verifyOAuthState, verifySession } from "../server/auth/token.ts";
+import { hashSeed, rngFor, seededRandom } from "../server/demo/random.ts";
 
 test("token encryption round-trips and rejects tampering", () => {
   const key = parseKey(randomBytes(32).toString("base64"));
@@ -72,8 +72,9 @@ test("post-login redirects stay on this site", () => {
 
 test("session and OAuth state tokens", async () => {
   const secret = randomBytes(32).toString("base64");
-  const token = await signSession({ email: "owner@example.com", name: "Owner", picture: null }, secret);
-  assert.deepEqual(await verifySession(token, secret), { email: "owner@example.com", name: "Owner", picture: null });
+  const claims = { userId: "u-1", email: "owner@example.com", name: "Owner", picture: null, version: 3 };
+  const token = await signSession(claims, secret);
+  assert.deepEqual(await verifySession(token, secret), claims);
   assert.equal(await verifySession(token, "another-secret-another-secret-123"), null);
   assert.equal(await verifySession(undefined, secret), null);
 
@@ -94,4 +95,12 @@ test("demo randomness is deterministic", () => {
     const v = r();
     assert.ok(v >= 0 && v < 1);
   }
+});
+
+test("post-login redirects can't leave the site through tabs, newlines or backslashes", () => {
+  for (const evil of ["/\t/evil.com", "/\n/evil.com", "/\\evil.com", "//evil.com", "/%09/evil.com".replace("%09", "\t"), "https://evil.com", "/\r\n/evil.com"]) {
+    assert.equal(safeReturnTo(evil), "/dashboard", JSON.stringify(evil));
+  }
+  assert.equal(safeReturnTo("/posts?status=draft#top"), "/posts?status=draft#top");
+  assert.equal(safeReturnTo("/a/../inbox"), "/inbox");
 });

@@ -3,6 +3,8 @@
 export interface MarketingLink {
   href: string;
   label: string;
+  /** Render as a plain <a>, never prefetched: for route handlers with side effects, like /demo setting its cookie. */
+  plain?: boolean;
 }
 
 export const MARKETING_NAV: MarketingLink[] = [
@@ -20,7 +22,7 @@ export const FOOTER_GROUPS: { title: string; links: MarketingLink[] }[] = [
       { href: "/#how-it-works", label: "How it works" },
       { href: "/pricing", label: "Pricing" },
       { href: "/faq", label: "FAQ" },
-      { href: "/dashboard", label: "Open the demo" },
+      { href: "/demo", label: "Try the demo", plain: true },
     ],
   },
   {
