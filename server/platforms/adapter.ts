@@ -4,6 +4,7 @@
  * through this interface, via getAdapter() and withAccount().
  */
 import type { AccountId, DailyMetric, DateKey, InboxItem, MediaItem, Platform, PostFormat, TopPost } from "../../lib/types";
+import type { WorkspaceScope } from "../db/scope";
 
 /** A connected account with its tokens decrypted. Server-only; never send to the client. */
 export interface StoredAccount {
@@ -20,6 +21,8 @@ export interface StoredAccount {
   scopes: string[];
   /** Platform-specific ids saved at connect time, e.g. { pageId }, { igUserId }, { channelId }, { userId }. */
   extra: Record<string, string>;
+  /** The workspace this copy of the account belongs to (to re-read or update it). */
+  scope: WorkspaceScope;
 }
 
 export interface TokenSet {

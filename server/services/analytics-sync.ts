@@ -1,6 +1,6 @@
 import "server-only";
 import { markAccountError, markAccountSynced, platformOf } from "../repositories/accounts";
-import { metricsCollection } from "../db/mongo";
+import { metricsCollection } from "../repositories/metrics";
 import { config, flags } from "../env";
 import { getWorkspaceMode } from "./workspace-mode";
 import { PLATFORMS } from "../../lib/platforms/meta";

@@ -5,7 +5,7 @@ import { PlatformSection } from "@/components/accounts/platform-section";
 import { SyncAllButton } from "@/components/accounts/sync-all-button";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/server/auth/session";
+import { requireUser } from "@/server/auth/viewer";
 import { REQUIRED_ENV, appUrl, config, envPresence } from "@/server/env";
 import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { PLATFORMS } from "@/lib/platforms/meta";

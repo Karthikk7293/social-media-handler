@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/server/auth/session";
+import { requireUser } from "@/server/auth/viewer";
 import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { PLATFORMS } from "@/lib/platforms/meta";
 import { parseDayParam } from "@/lib/posts/calendar";

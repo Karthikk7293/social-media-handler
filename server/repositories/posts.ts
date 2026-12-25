@@ -1,7 +1,39 @@
 import "server-only";
-import type { Filter } from "mongodb";
-import { postsCollection, type PostDoc } from "../db/mongo";
-import type { AccountId, MediaItem, Platform, PlatformContent, Post, PostStatus } from "../../lib/types";
+import type { Document, Filter } from "mongodb";
+import { defineCollection } from "../db/client";
+import type { WorkspaceScope } from "../db/scope";
+import type { AccountId, MediaItem, Platform, PlatformContent, PlatformResult, Post, PostStatus } from "../../lib/types";
+
+/** _id is a random id generated here; workspaceId scopes every query. */
+export interface PostDoc extends Document {
+  _id: string;
+  workspaceId: string;
+  status: PostStatus;
+  text: string;
+  accountIds: AccountId[];
+  platforms: Platform[];
+  overrides: Partial<Record<Platform, PlatformContent>>;
+  media: MediaItem[];
+  scheduledAt: Date | null;
+  publishedAt: Date | null;
+  results: Record<AccountId, PlatformResult>;
+  /** QStash message that will publish this post, so it can be cancelled. */
+  qstashMessageId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const postsCollection = defineCollection<PostDoc>("posts", [
+  { key: { workspaceId: 1, updatedAt: -1 }, name: "workspace_updated" },
+  { key: { workspaceId: 1, status: 1, scheduledAt: 1 }, name: "workspace_status_scheduled" },
+  // The cron and QStash look for due posts across all workspaces.
+  { key: { status: 1, scheduledAt: 1 }, name: "status_scheduled" },
+]);
+
+/** Deletes every post in the workspace (workspace deletion). */
+export async function deleteWorkspacePosts(scope: WorkspaceScope): Promise<void> {
+  await (await postsCollection()).deleteMany({ workspaceId: scope.workspaceId });
+}
 
 /**
  * Posts in MongoDB. Maps PostDoc (Dates) to Post (ISO strings) so nothing

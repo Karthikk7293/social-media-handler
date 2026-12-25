@@ -5,7 +5,7 @@ import { appUrl, flags } from "@/server/env";
 
 /** Starts Google sign-in. */
 export async function GET(request: NextRequest) {
-  if (!flags.auth()) return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (!flags.live()) return NextResponse.redirect(new URL("/dashboard", request.url));
 
   const next = safeReturnTo(request.nextUrl.searchParams.get("next"));
 

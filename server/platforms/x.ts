@@ -282,7 +282,7 @@ export const xAdapter: PlatformAdapter = {
     } catch (err) {
       if (!(err instanceof PlatformApiError) || !(err.authError || err.status === 400)) throw err;
       // Another server instance may have used this refresh token a moment ago and saved the new one.
-      const latest = await getStoredAccount(account.id).catch(() => null);
+      const latest = await getStoredAccount(account.scope, account.id).catch(() => null);
       if (
         latest?.refreshToken &&
         latest.refreshToken !== refreshToken &&

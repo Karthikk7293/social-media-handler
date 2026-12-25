@@ -72,8 +72,9 @@ test("post-login redirects stay on this site", () => {
 
 test("session and OAuth state tokens", async () => {
   const secret = randomBytes(32).toString("base64");
-  const token = await signSession({ email: "owner@example.com", name: "Owner", picture: null }, secret);
-  assert.deepEqual(await verifySession(token, secret), { email: "owner@example.com", name: "Owner", picture: null });
+  const claims = { userId: "u-1", email: "owner@example.com", name: "Owner", picture: null, version: 3 };
+  const token = await signSession(claims, secret);
+  assert.deepEqual(await verifySession(token, secret), claims);
   assert.equal(await verifySession(token, "another-secret-another-secret-123"), null);
   assert.equal(await verifySession(undefined, secret), null);
 

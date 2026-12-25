@@ -4,7 +4,7 @@ import { CalendarView } from "@/components/calendar/calendar-view";
 import { ButtonLink } from "@/components/ui/button";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/server/auth/session";
+import { requireUser } from "@/server/auth/viewer";
 import { displayAccounts, getWorkspaceMode } from "@/server/services/workspace-mode";
 import { parseMonthParam } from "@/lib/posts/calendar";
 import { loadPosts } from "@/server/services/posts";

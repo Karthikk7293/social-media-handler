@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowRight, CircleAlert, Settings } from "lucide-react";
 import { GoogleMark } from "@/components/auth/google-mark";
 import { buttonClass } from "@/components/ui/button";
-import { getSessionUser } from "@/server/auth/session";
+import { getSessionUser } from "@/server/auth/viewer";
 import { safeReturnTo } from "@/server/auth/return-to";
 import { flags } from "@/server/env";
 

@@ -1,16 +1,49 @@
 import "server-only";
-import { accountsCollection, metricsCollection, type AccountDoc } from "../db/mongo";
+import type { Document } from "mongodb";
+import { defineCollection } from "../db/client";
+import { scopedId, trustedScope, type WorkspaceScope } from "../db/scope";
 import { decryptSecret, encryptSecret } from "../security/secrets";
 import type { AccountId, ConnectedAccountView, Platform } from "../../lib/types";
 import type { ConnectResult, StoredAccount, TokenSet } from "../platforms/adapter";
+import { deleteAccountMetrics } from "./metrics";
 
 /**
- * Connected accounts in MongoDB. Several accounts per platform are allowed;
- * each is keyed by `${platform}:${externalId}`, so reconnecting the same
- * account updates it instead of adding a duplicate. Tokens are encrypted at
- * rest and only decrypted inside getStoredAccount(). Callers must have
- * checked flags.storage() and the user's session first.
+ * Connected social accounts, per workspace. This file is the pattern every
+ * repository follows:
+ * - every function takes a WorkspaceScope first and filters on its workspaceId;
+ * - documents never leave this file: pages get views (ConnectedAccountView)
+ *   and only server code gets tokens (StoredAccount, decrypted on demand);
+ * - tokens are encrypted at rest.
+ *
+ * An AccountId (`${platform}:${externalId}`) is unique inside a workspace.
+ * Two workspaces may connect the same Instagram account; each keeps its own
+ * copy and tokens, so the document _id is scopedId(scope, accountId).
  */
+
+export interface AccountDoc extends Document {
+  _id: string;
+  workspaceId: string;
+  accountId: AccountId;
+  platform: Platform;
+  externalId: string;
+  name: string;
+  handle: string | null;
+  avatarUrl: string | null;
+  accessToken: string; // encrypted
+  refreshToken: string | null; // encrypted
+  tokenExpiresAt: Date | null;
+  scopes: string[];
+  /** Platform-specific ids, e.g. { pageId } or { channelId }. */
+  extra: Record<string, string>;
+  connectedAt: Date;
+  lastSyncedAt: Date | null;
+  status: "active" | "error";
+  lastError: string | null;
+}
+
+const accounts = defineCollection<AccountDoc>("accounts", [
+  { key: { workspaceId: 1, platform: 1, connectedAt: 1 }, name: "workspace_platform" },
+]);
 
 export function accountIdFor(platform: Platform, externalId: string): AccountId {
   return `${platform}:${externalId}`;
@@ -22,9 +55,13 @@ export function platformOf(accountId: AccountId): Platform | null {
   return prefix === "instagram" || prefix === "facebook" || prefix === "youtube" || prefix === "x" ? prefix : null;
 }
 
+function docId(scope: WorkspaceScope, accountId: AccountId): string {
+  return scopedId(scope, accountId);
+}
+
 function toView(doc: AccountDoc): ConnectedAccountView {
   return {
-    id: doc._id,
+    id: doc.accountId,
     platform: doc.platform,
     externalId: doc.externalId,
     name: doc.name,
@@ -37,20 +74,21 @@ function toView(doc: AccountDoc): ConnectedAccountView {
   };
 }
 
-/** Every connected account, grouped by platform order, oldest connection first. */
-export async function listConnectedAccounts(platform?: Platform): Promise<ConnectedAccountView[]> {
-  const docs = await (await accountsCollection())
-    .find(platform ? { platform } : {})
+/** The workspace's connected accounts, in platform order, oldest connection first. */
+export async function listConnectedAccounts(scope: WorkspaceScope, platform?: Platform): Promise<ConnectedAccountView[]> {
+  const docs = await (await accounts())
+    .find(platform ? { workspaceId: scope.workspaceId, platform } : { workspaceId: scope.workspaceId })
     .sort({ platform: 1, connectedAt: 1 })
     .toArray();
   return docs.map(toView);
 }
 
-export async function getStoredAccount(accountId: AccountId): Promise<StoredAccount | null> {
-  const doc = await (await accountsCollection()).findOne({ _id: accountId });
+/** The account with its decrypted tokens, for calling the platform. Server code only. */
+export async function getStoredAccount(scope: WorkspaceScope, accountId: AccountId): Promise<StoredAccount | null> {
+  const doc = await (await accounts()).findOne({ _id: docId(scope, accountId), workspaceId: scope.workspaceId });
   if (!doc) return null;
   return {
-    id: doc._id,
+    id: doc.accountId,
     platform: doc.platform,
     externalId: doc.externalId,
     name: doc.name,
@@ -61,16 +99,17 @@ export async function getStoredAccount(accountId: AccountId): Promise<StoredAcco
     tokenExpiresAt: doc.tokenExpiresAt,
     scopes: doc.scopes,
     extra: doc.extra ?? {},
+    scope,
   };
 }
 
-/** Saves (or updates) one connected account. Returns its AccountId. */
-export async function saveConnectedAccount(platform: Platform, result: ConnectResult): Promise<AccountId> {
+/** Saves (or updates) one connected account in the workspace. Returns its AccountId. */
+export async function saveConnectedAccount(scope: WorkspaceScope, platform: Platform, result: ConnectResult): Promise<AccountId> {
   const { tokens, profile } = result;
-  const id = accountIdFor(platform, profile.externalId);
+  const accountId = accountIdFor(platform, profile.externalId);
   const now = new Date();
-  await (await accountsCollection()).updateOne(
-    { _id: id },
+  await (await accounts()).updateOne(
+    { _id: docId(scope, accountId), workspaceId: scope.workspaceId },
     {
       $set: {
         platform,
@@ -86,14 +125,14 @@ export async function saveConnectedAccount(platform: Platform, result: ConnectRe
         status: "active",
         lastError: null,
       },
-      $setOnInsert: { connectedAt: now, lastSyncedAt: null },
+      $setOnInsert: { workspaceId: scope.workspaceId, accountId, connectedAt: now, lastSyncedAt: null },
     },
     { upsert: true },
   );
-  return id;
+  return accountId;
 }
 
-export async function updateAccountTokens(accountId: AccountId, tokens: TokenSet): Promise<void> {
+export async function updateAccountTokens(scope: WorkspaceScope, accountId: AccountId, tokens: TokenSet): Promise<void> {
   const set: Partial<AccountDoc> = {
     accessToken: encryptSecret(tokens.accessToken),
     status: "active",
@@ -102,19 +141,45 @@ export async function updateAccountTokens(accountId: AccountId, tokens: TokenSet
   if (tokens.refreshToken !== undefined) set.refreshToken = tokens.refreshToken ? encryptSecret(tokens.refreshToken) : null;
   if (tokens.expiresAt !== undefined) set.tokenExpiresAt = tokens.expiresAt;
   if (tokens.scopes !== undefined) set.scopes = tokens.scopes;
-  await (await accountsCollection()).updateOne({ _id: accountId }, { $set: set });
+  await (await accounts()).updateOne({ _id: docId(scope, accountId), workspaceId: scope.workspaceId }, { $set: set });
 }
 
-export async function markAccountSynced(accountId: AccountId): Promise<void> {
-  await (await accountsCollection()).updateOne({ _id: accountId }, { $set: { lastSyncedAt: new Date(), status: "active", lastError: null } });
+export async function markAccountSynced(scope: WorkspaceScope, accountId: AccountId): Promise<void> {
+  await (await accounts()).updateOne(
+    { _id: docId(scope, accountId), workspaceId: scope.workspaceId },
+    { $set: { lastSyncedAt: new Date(), status: "active", lastError: null } },
+  );
 }
 
-export async function markAccountError(accountId: AccountId, message: string): Promise<void> {
-  await (await accountsCollection()).updateOne({ _id: accountId }, { $set: { status: "error", lastError: message.slice(0, 500) } });
+export async function markAccountError(scope: WorkspaceScope, accountId: AccountId, message: string): Promise<void> {
+  await (await accounts()).updateOne(
+    { _id: docId(scope, accountId), workspaceId: scope.workspaceId },
+    { $set: { status: "error", lastError: message.slice(0, 500) } },
+  );
 }
 
 /** Removes the account, its tokens and its stored analytics history. */
-export async function disconnectAccount(accountId: AccountId): Promise<void> {
-  await (await accountsCollection()).deleteOne({ _id: accountId });
-  await (await metricsCollection()).deleteMany({ accountId });
+export async function disconnectAccount(scope: WorkspaceScope, accountId: AccountId): Promise<void> {
+  await (await accounts()).deleteOne({ _id: docId(scope, accountId), workspaceId: scope.workspaceId });
+  await deleteAccountMetrics(scope, accountId);
+}
+
+/** Removes every connected account and its tokens (workspace deletion). */
+export async function deleteWorkspaceAccounts(scope: WorkspaceScope): Promise<void> {
+  await (await accounts()).deleteMany({ workspaceId: scope.workspaceId });
+}
+
+/**
+ * Every connected account in every workspace, for background jobs (the
+ * daily sync). Each comes with the scope of the workspace it belongs to,
+ * taken from the stored document.
+ */
+export async function listAccountsForJobs(): Promise<{ scope: WorkspaceScope; accountId: AccountId; platform: Platform }[]> {
+  const docs = await (await accounts())
+    .find({}, { projection: { workspaceId: 1, accountId: 1, platform: 1 } })
+    .sort({ workspaceId: 1, platform: 1 })
+    .toArray();
+  return docs
+    .filter((d) => typeof d.workspaceId === "string" && d.workspaceId !== "")
+    .map((d) => ({ scope: trustedScope(d.workspaceId), accountId: d.accountId, platform: d.platform }));
 }

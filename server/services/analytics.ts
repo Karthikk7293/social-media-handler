@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { metricsCollection } from "../db/mongo";
+import { metricsCollection } from "../repositories/metrics";
 import { getWorkspaceMode } from "./workspace-mode";
 import { PLATFORM_INFO, PLATFORMS } from "../../lib/platforms/meta";
 import { withAccount } from "../platforms/run";

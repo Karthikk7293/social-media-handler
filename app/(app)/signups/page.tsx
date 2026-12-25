@@ -7,7 +7,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/server/auth/session";
+import { requireUser } from "@/server/auth/viewer";
 import { flags } from "@/server/env";
 import { PLANS, planById } from "@/lib/pricing";
 import { listWaitlist, waitlistEnabled, type WaitlistOverview } from "@/server/services/waitlist";

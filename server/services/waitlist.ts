@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { Collection, Document, ObjectId } from "mongodb";
-import { getDb } from "../db/mongo";
+import { getDb } from "../db/client";
 import { config } from "../env";
 import type { PlanId } from "../../lib/pricing";
 import {

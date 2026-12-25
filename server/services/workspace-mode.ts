@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { getViewer, scopeOf } from "../auth/viewer";
 import { listConnectedAccounts } from "../repositories/accounts";
 import { demoAccountViews } from "../demo/workspace";
 import { config, flags } from "../env";
@@ -7,20 +8,25 @@ import { PLATFORM_INFO, PLATFORMS } from "../../lib/platforms/meta";
 import type { AccountId, ConnectedAccountView, Platform, PlatformMode, WorkspaceMode } from "../../lib/types";
 
 /**
- * Decides, per request, what is live and what is demo. Every page and
- * service asks this instead of reading env vars itself, so the Demo badges
- * and the data underneath always agree.
+ * Decides, per request, what is live and what is demo for the current
+ * viewer. Every page and service asks this instead of reading env vars
+ * itself, so the Demo badges and the data underneath always agree.
+ *
+ * `storage` is true only for a signed-in user: their own workspace is saved
+ * for real. A demo viewer (the app isn't set up yet, or a visitor trying the
+ * demo) gets sample data everywhere, even when the app is live.
  *
  * A platform is live once at least one real account is connected; every
  * connected account of that platform is then live. Until then the platform
  * shows its demo accounts.
  */
 export const getWorkspaceMode = cache(async (): Promise<WorkspaceMode> => {
-  const storage = flags.storage();
+  const viewer = await getViewer();
+  const storage = viewer?.kind === "user";
   let accounts: ConnectedAccountView[] = [];
-  if (storage) {
+  if (viewer?.kind === "user") {
     try {
-      accounts = await listConnectedAccounts();
+      accounts = await listConnectedAccounts(scopeOf(viewer));
     } catch (err) {
       console.error("[mode] could not read connected accounts", err);
     }
@@ -31,7 +37,7 @@ export const getWorkspaceMode = cache(async (): Promise<WorkspaceMode> => {
   ) as Record<Platform, PlatformMode>;
 
   return {
-    auth: flags.auth(),
+    auth: flags.live(),
     storage,
     media: flags.media(),
     scheduler: flags.scheduler(),
@@ -52,7 +58,14 @@ function platformMode(platform: Platform, storage: boolean, accounts: ConnectedA
     displayAccounts: demoAccountViews(platform),
   });
 
-  if (!storage) return demo("Demo data. Add sign-in, MongoDB and the encryption key to make the workspace live.", "demo");
+  if (!storage) {
+    return demo(
+      flags.live()
+        ? "Sample data. Sign in to connect your own accounts."
+        : "Demo data. Add sign-in, MongoDB and the encryption key to make the workspace live.",
+      "demo",
+    );
+  }
   if (!flags.platformApp(platform)) return demo(`Demo data. Add the ${name} app keys, then connect an account.`, "needs-app-keys");
   if (accounts.length === 0) return demo(`Demo data. Connect a ${name} account on the Accounts page.`, "not-connected");
 

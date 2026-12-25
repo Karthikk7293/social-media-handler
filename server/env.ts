@@ -1,6 +1,6 @@
 import "server-only";
 import type { Platform } from "../lib/types";
-import { parseKey } from "./security/crypto";
+import { emailList, isLiveConfigured, strongAuthSecret, validEncryptionKey } from "./auth/requirements";
 
 /**
  * Every setting the app reads from the environment, in one place.
@@ -18,10 +18,10 @@ export function config() {
     authSecret: read("AUTH_SECRET"),
     googleClientId: read("GOOGLE_CLIENT_ID"),
     googleClientSecret: read("GOOGLE_CLIENT_SECRET"),
-    allowedEmails: (read("ALLOWED_EMAILS") ?? "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean),
+    /** Can sign in, and see Setup and the sign-up list. */
+    adminEmails: emailList(read("ADMIN_EMAILS")),
+    /** Can sign in (sign-in is invite-only for now). Admins are always allowed. */
+    allowedEmails: emailList(read("ALLOWED_EMAILS")),
 
     mongoUri: read("MONGODB_URI"),
     mongoDb: read("MONGODB_DB") ?? "social_media_handler",
@@ -54,26 +54,30 @@ export function config() {
 }
 
 function hasValidEncryptionKey(): boolean {
-  const key = config().tokenEncryptionKey;
-  if (!key) return false;
-  try {
-    parseKey(key);
-    return true;
-  } catch {
-    return false;
-  }
+  return validEncryptionKey(config().tokenEncryptionKey);
 }
 
 /** Which services are configured. These decide demo vs live everywhere. */
 export const flags = {
-  /** Google sign-in is set up: every app page requires login. */
-  auth(): boolean {
-    const c = config();
-    return Boolean(c.authSecret && c.googleClientId && c.googleClientSecret && c.allowedEmails.length > 0);
+  /**
+   * The app is live: Google sign-in, MongoDB and the token encryption key are
+   * all set, so people sign in and each gets a private workspace. Otherwise
+   * the whole app is the open demo. Same check as proxy.ts.
+   */
+  live(): boolean {
+    return isLiveConfigured(process.env);
   },
-  /** Data is saved for real. Needs sign-in too, so nothing real is ever public. */
+  /** Sign-in is on (same as live: workspaces need the database). */
+  auth(): boolean {
+    return flags.live();
+  },
+  /**
+   * The app can save data. This says nothing about the current visitor: a
+   * demo visitor still gets sample data. Request code asks the viewer
+   * (server/auth/viewer.ts); only background jobs use this.
+   */
   storage(): boolean {
-    return flags.auth() && Boolean(config().mongoUri) && hasValidEncryptionKey();
+    return flags.live();
   },
   /** Uploads go to Cloudinary. */
   media(): boolean {
@@ -102,11 +106,16 @@ export const flags = {
   encryptionKeyPresentButInvalid(): boolean {
     return Boolean(config().tokenEncryptionKey) && !hasValidEncryptionKey();
   },
+  authSecretPresentButWeak(): boolean {
+    const secret = config().authSecret;
+    return Boolean(secret) && !strongAuthSecret(secret);
+  },
 };
 
 /** Env var names each piece needs, for the setup page and error messages. */
 export const REQUIRED_ENV = {
-  auth: ["AUTH_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ALLOWED_EMAILS"],
+  /** Sign-in and workspaces: all six are needed before anything is live. */
+  auth: ["AUTH_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ADMIN_EMAILS", "MONGODB_URI", "TOKEN_ENCRYPTION_KEY"],
   storage: ["MONGODB_URI", "TOKEN_ENCRYPTION_KEY"],
   media: ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
   scheduler: ["QSTASH_TOKEN", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"],

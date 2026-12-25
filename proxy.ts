@@ -1,24 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/server/auth/token";
+import { isLiveConfigured } from "@/server/auth/requirements";
+import { cookieNames, verifySession } from "@/server/auth/token";
 
 /**
- * Optimistic auth gate for the app pages: when Google sign-in is configured,
- * a visitor without a valid session cookie is sent to /login before the page
- * renders. Pages, actions and route handlers still check the session
- * themselves (server/auth/session.ts); this only saves a render.
+ * Optimistic gate for the app pages, run before they render. When the app
+ * is live, a visitor needs a valid session cookie or the "Try the demo"
+ * cookie, otherwise they go to /login. Setup and Sign-ups need a session.
+ *
+ * This only reads cookies; it can't see the database. The real checks
+ * (user still exists and is allowed, role, workspace) happen in
+ * server/auth/viewer.ts, which every page, action and route calls.
  */
-function authConfigured(): boolean {
-  const e = process.env;
-  return Boolean(e.AUTH_SECRET && e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET && e.ALLOWED_EMAILS?.trim());
-}
+const SIGNED_IN_ONLY = ["/setup", "/signups", "/settings"];
 
 export async function proxy(request: NextRequest) {
-  if (!authConfigured()) return NextResponse.next();
-  const user = await verifySession(request.cookies.get(SESSION_COOKIE)?.value, process.env.AUTH_SECRET as string);
-  if (user) return NextResponse.next();
+  if (!isLiveConfigured(process.env)) return NextResponse.next();
+
+  const names = cookieNames();
+  const session = await verifySession(request.cookies.get(names.session)?.value, process.env.AUTH_SECRET);
+  if (session) return NextResponse.next();
+
+  const path = request.nextUrl.pathname;
+  const demo = request.cookies.get(names.demo)?.value === "1";
+  if (demo && !SIGNED_IN_ONLY.some((p) => path === p || path.startsWith(`${p}/`))) return NextResponse.next();
 
   const login = new URL("/login", request.url);
-  const next = request.nextUrl.pathname + request.nextUrl.search;
+  const next = path + request.nextUrl.search;
   if (next !== "/") login.searchParams.set("next", next);
   return NextResponse.redirect(login);
 }
@@ -34,6 +41,7 @@ export const config = {
     "/inbox/:path*",
     "/accounts/:path*",
     "/settings/:path*",
+    "/setup/:path*",
     "/signups/:path*",
   ],
 };

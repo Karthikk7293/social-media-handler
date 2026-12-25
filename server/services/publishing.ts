@@ -1,6 +1,6 @@
 import "server-only";
 import { listConnectedAccounts, platformOf } from "../repositories/accounts";
-import { postsCollection, type PostDoc } from "../db/mongo";
+import { postsCollection, type PostDoc } from "../repositories/posts";
 import { flags } from "../env";
 import { PLATFORM_INFO } from "../../lib/platforms/meta";
 import { withAccount } from "../platforms/run";

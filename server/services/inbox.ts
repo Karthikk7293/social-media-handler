@@ -1,6 +1,6 @@
 import "server-only";
 import { authorize, requireUser } from "../auth/session";
-import { inboxStateCollection, type InboxStateDoc } from "../db/mongo";
+import { inboxStateCollection, type InboxStateDoc } from "../repositories/inbox-state";
 import { demoAccountById, demoAccountViews } from "../demo/workspace";
 import { getWorkspaceMode } from "./workspace-mode";
 import { NotImplementedError, PlatformApiError } from "../platforms/adapter";
