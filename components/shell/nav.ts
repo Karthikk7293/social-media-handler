@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   ChartLine,
+  CreditCard,
   FileChartColumn,
   Inbox,
   LayoutDashboard,
@@ -23,7 +24,7 @@ export type ShellViewer =
 
 /** Which optional pages this viewer may open (decided on the server with can()). */
 export interface ShellAccess {
-  /** The workspace pages (dashboard, publishing, inbox, accounts, settings): signed-in users. */
+  /** The workspace pages (dashboard, publishing, inbox, accounts, billing, settings): signed-in users. */
   workspace: boolean;
   /** Setup: admins, or everyone while the app isn't configured. */
   setup: boolean;
@@ -69,6 +70,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: "Workspace",
     items: [
       { href: "/accounts", label: "Accounts", icon: Plug, requires: "workspace" },
+      { href: "/billing", label: "Billing", icon: CreditCard, requires: "workspace" },
       { href: "/settings", label: "Settings", icon: ShieldCheck, requires: "workspace" },
     ],
   },

@@ -1,7 +1,9 @@
 import "server-only";
 import { publicOrigin } from "../lib/domain";
 import type { Platform } from "../lib/types";
-import { emailList, isLiveConfigured, strongAuthSecret, validEncryptionKey } from "./auth/requirements";
+import { emailList, isLiveConfigured, strongAuthSecret, validEmailFrom, validEncryptionKey } from "./auth/requirements";
+import { paymentsReady, razorpayMode, type PlanIds, type RazorpayMode } from "./billing/config";
+import type { ResendConfig } from "./email/resend";
 
 /**
  * Every setting the app reads from the environment, in one place.
@@ -38,6 +40,13 @@ export function config() {
 
     cronSecret: read("CRON_SECRET"),
 
+    /** Resend: account emails (confirm your email, reset your password). Server only. */
+    resendApiKey: read("RESEND_API_KEY"),
+    /** The sender, e.g. `Social Media Handler <noreply@your-domain>`, on a domain verified in Resend. */
+    emailFrom: read("EMAIL_FROM"),
+    /** Shown on the legal pages; account emails use it as the reply-to address. */
+    supportEmail: read("SUPPORT_EMAIL"),
+
     instagramAppId: read("INSTAGRAM_APP_ID"),
     instagramAppSecret: read("INSTAGRAM_APP_SECRET"),
     facebookAppId: read("FACEBOOK_APP_ID"),
@@ -49,7 +58,22 @@ export function config() {
     xClientSecret: read("X_CLIENT_SECRET"),
     /** Reading from the X API costs money per post read; off unless explicitly enabled. */
     xEnableReads: read("X_ENABLE_READS") === "true",
+
+    /** Razorpay: the key id is public (Checkout gets it); the two secrets never leave the server. */
+    razorpayKeyId: read("RAZORPAY_KEY_ID"),
+    razorpayKeySecret: read("RAZORPAY_KEY_SECRET"),
+    razorpayWebhookSecret: read("RAZORPAY_WEBHOOK_SECRET"),
+    /** Plan ids from the Razorpay dashboard. Only the billing periods with a plan are offered. */
+    razorpayPlans: {
+      monthly: read("RAZORPAY_PLAN_PRO_MONTHLY"),
+      yearly: read("RAZORPAY_PLAN_PRO_YEARLY"),
+    } satisfies PlanIds,
   };
+}
+
+/** Test or live Razorpay keys (from the key id's prefix), or null if no valid key id is set. */
+export function razorpayKeyMode(): RazorpayMode | null {
+  return razorpayMode(config().razorpayKeyId);
 }
 
 function hasValidEncryptionKey(): boolean {
@@ -102,6 +126,35 @@ export const flags = {
         return Boolean(c.xClientId && c.xClientSecret);
     }
   },
+  /**
+   * Pro can be bought: the app is live and the Razorpay key id, key secret,
+   * webhook secret and at least one plan id are set. Otherwise the Billing
+   * page is a Demo with Upgrade switched off.
+   */
+  payments(): boolean {
+    const c = config();
+    return paymentsReady({
+      live: flags.live(),
+      keyId: c.razorpayKeyId,
+      keySecret: c.razorpayKeySecret,
+      webhookSecret: c.razorpayWebhookSecret,
+      plans: c.razorpayPlans,
+    });
+  },
+  /**
+   * Account emails can go out: the app is live and RESEND_API_KEY and a
+   * valid EMAIL_FROM are set. Email-and-password sign-up and "forgot
+   * password" need it; until then they're shown switched off. Google
+   * sign-in and password sign-in for existing accounts don't.
+   */
+  email(): boolean {
+    const c = config();
+    return flags.live() && Boolean(c.resendApiKey) && validEmailFrom(c.emailFrom);
+  },
+  emailFromPresentButInvalid(): boolean {
+    const from = config().emailFrom;
+    return Boolean(from) && !validEmailFrom(from);
+  },
   encryptionKeyPresentButInvalid(): boolean {
     return Boolean(config().tokenEncryptionKey) && !hasValidEncryptionKey();
   },
@@ -119,11 +172,23 @@ export const REQUIRED_ENV = {
   media: ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
   scheduler: ["QSTASH_TOKEN", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"],
   cron: ["CRON_SECRET"],
+  /** Resend: both, for email-and-password sign-up and password reset emails. */
+  email: ["RESEND_API_KEY", "EMAIL_FROM"],
   instagram: ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"],
   facebook: ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
   youtube: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
   x: ["X_CLIENT_ID", "X_CLIENT_SECRET"],
+  /** Razorpay: all three, plus at least one of the plan ids below. */
+  payments: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
+  paymentPlans: ["RAZORPAY_PLAN_PRO_MONTHLY", "RAZORPAY_PLAN_PRO_YEARLY"],
 } as const;
+
+/** What sendEmail() needs, or null while account emails are off (flags.email()). */
+export function emailSettings(): ResendConfig | null {
+  if (!flags.email()) return null;
+  const c = config();
+  return { apiKey: c.resendApiKey as string, from: c.emailFrom as string, replyTo: c.supportEmail ?? null };
+}
 
 /** Which of the given env vars are set (names only; values never leave the server). */
 export function envPresence(names: readonly string[]): { name: string; set: boolean }[] {

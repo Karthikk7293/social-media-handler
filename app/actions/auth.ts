@@ -15,7 +15,7 @@ export async function signOutAction(): Promise<void> {
 
 /** Signs out on every device: every existing session cookie stops working. */
 export async function signOutEverywhereAction(): Promise<void> {
-  const { user } = await authorize("workspace:write");
+  const { user } = await authorize("workspace:write", { allowIncompleteProfile: true });
   await bumpSessionVersion(user.userId);
   await recordAudit("auth.signout_everywhere", { userId: user.userId, workspaceId: user.workspaceId });
   await endSession();

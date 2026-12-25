@@ -27,8 +27,10 @@ export const FOOTER_GROUPS: { title: string; links: MarketingLink[] }[] = [
     ],
   },
   {
-    title: "Account",
+    title: "Company",
     links: [
+      { href: "/about", label: "About" },
+      { href: "/contact", label: "Contact" },
       { href: "/login", label: "Sign in" },
       { href: "/signup", label: "Sign up free" },
     ],
@@ -38,6 +40,7 @@ export const FOOTER_GROUPS: { title: string; links: MarketingLink[] }[] = [
     links: [
       { href: "/terms", label: "Terms of service" },
       { href: "/privacy", label: "Privacy policy" },
+      { href: "/refunds", label: "Cancellation & refunds" },
       { href: "/data-deletion", label: "Data deletion" },
     ],
   },

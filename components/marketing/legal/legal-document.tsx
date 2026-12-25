@@ -15,6 +15,7 @@ export interface LegalSection {
 const LEGAL_DOCS = [
   { href: "/terms", label: "Terms of service" },
   { href: "/privacy", label: "Privacy policy" },
+  { href: "/refunds", label: "Cancellation & refunds" },
   { href: "/data-deletion", label: "Data deletion" },
 ];
 
@@ -34,7 +35,7 @@ function TocList({ sections, className }: { sections: LegalSection[]; className?
 }
 
 /**
- * The shared layout of /terms, /privacy and /data-deletion: title, effective
+ * The shared layout of /terms, /privacy, /refunds and /data-deletion: title, effective
  * date, a table of contents with anchor links (a collapsible list on small
  * screens, a sticky column on wide ones) and numbered sections in readable
  * prose.
@@ -104,6 +105,9 @@ export function LegalDocument({
             ))}
             <Link href="/faq" className="font-medium text-accent-text underline-offset-2 hover:underline">
               FAQ
+            </Link>
+            <Link href="/contact" className="font-medium text-accent-text underline-offset-2 hover:underline">
+              Contact
             </Link>
           </aside>
         </div>

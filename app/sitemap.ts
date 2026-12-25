@@ -13,8 +13,11 @@ const PUBLIC_PAGES: {
   { path: "/pricing", priority: 0.9, changeFrequency: "monthly", updated: SITE_CONTENT_UPDATED },
   { path: "/demo", priority: 0.8, changeFrequency: "monthly", updated: SITE_CONTENT_UPDATED },
   { path: "/faq", priority: 0.7, changeFrequency: "monthly", updated: SITE_CONTENT_UPDATED },
+  { path: "/about", priority: 0.5, changeFrequency: "yearly", updated: SITE_CONTENT_UPDATED },
+  { path: "/contact", priority: 0.5, changeFrequency: "yearly", updated: SITE_CONTENT_UPDATED },
   { path: "/terms", priority: 0.3, changeFrequency: "yearly", updated: LEGAL_UPDATED },
   { path: "/privacy", priority: 0.3, changeFrequency: "yearly", updated: LEGAL_UPDATED },
+  { path: "/refunds", priority: 0.3, changeFrequency: "yearly", updated: LEGAL_UPDATED },
   { path: "/data-deletion", priority: 0.2, changeFrequency: "yearly", updated: LEGAL_UPDATED },
 ];
 

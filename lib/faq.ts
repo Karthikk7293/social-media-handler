@@ -5,6 +5,13 @@
  * Answers state only what the app really does. Keep them plain text: they
  * also go into the structured data.
  */
+import {
+  PAYMENT_METHODS,
+  RAZORPAY_REFUND_DAYS,
+  REFUND_REQUEST_DAYS,
+  proPriceSentence,
+} from "./billing-policy.ts";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./password-policy.ts";
 import { PLANS } from "./pricing.ts";
 
 export interface FaqItem {
@@ -27,7 +34,8 @@ const BASICS: FaqItem[] = [
   },
   {
     q: "Does it cost anything to run?",
-    a: "The app is free and open source, and it runs on the free plans of Vercel, MongoDB Atlas, Cloudinary and Upstash. Only X charges for its API, about a cent per post, because X has no free tier.",
+    a: "Signing up and the Free plan cost nothing, with no card needed. Pro is a paid plan, billed in rupees through Razorpay. The code is also open source, and your own copy runs on the free plans of Vercel, MongoDB Atlas, Cloudinary and Upstash; only X charges for its API, about a cent per post, because X has no free tier.",
+    more: { href: "/pricing", label: "See pricing" },
   },
   {
     q: "Do I need Meta's app review to use Instagram and Facebook?",
@@ -154,6 +162,50 @@ const plansAnswer = `There are ${NUMBER_WORDS[PLANS.length] ?? PLANS.length}: ${
   PLANS.map((p) => `${p.name}, ${lowerFirst(p.tagline.replace(/\.$/, ""))}`),
 )}. The pricing page compares them feature by feature.`;
 
+/**
+ * Paying for Pro: shown in the Pricing & billing group here and on /pricing.
+ * Every figure comes from lib/billing-policy.ts or lib/pricing.ts.
+ */
+export const BILLING_FAQ: FaqItem[] = [
+  {
+    q: "Is there a charge to sign up?",
+    a: "No. Signing up is free, every workspace starts on the Free plan, and Free needs no card. You're only charged if you upgrade to Pro on the Billing page and confirm the payment in Razorpay Checkout.",
+  },
+  {
+    q: "How is Pro billed?",
+    a: `In Indian rupees, through Razorpay: ${proPriceSentence()}, paid in advance. It renews automatically at the end of each period until you cancel. Dollar prices on the pricing page are for reference only.`,
+    more: { href: "/pricing", label: "See pricing" },
+  },
+  {
+    q: "How can I pay?",
+    a: `With ${PAYMENT_METHODS}, in Razorpay Checkout. These are the methods Razorpay supports for payments that renew automatically.`,
+  },
+  {
+    q: "Do you store my card details?",
+    a: "No. Card, UPI and bank details are entered in Razorpay Checkout and go to Razorpay, never to this app. The app keeps only your subscription's Razorpay ID, its plan, its status and the date the current period ends.",
+    more: { href: "/privacy", label: "Read the privacy policy" },
+  },
+  {
+    q: "How do I cancel Pro?",
+    a: "Open Billing in the app and cancel the subscription, at any time. Pro stays on until the end of the period you've paid for, then your workspace moves to Free. Nothing more is charged, and nothing in your workspace is deleted.",
+    more: { href: "/refunds", label: "Cancellation & refund policy" },
+  },
+  {
+    q: "Can I get a refund?",
+    a: `Duplicate or mistaken charges, a charge after your cancellation went through, and a renewal shown as failed that still took money are refunded in full. Unused time after cancelling isn't refunded, because Pro stays on until the period ends. Ask within ${REFUND_REQUEST_DAYS} days of the charge. Refunds go back to the original payment method, and Razorpay says they usually arrive within ${RAZORPAY_REFUND_DAYS}.`,
+    more: { href: "/refunds", label: "Cancellation & refund policy" },
+  },
+  {
+    q: "What happens if a renewal payment fails?",
+    a: "Razorpay retries the payment automatically and may ask you to update your payment method. Pro stays on while it retries. If every retry fails, Pro ends and your workspace moves to Free, with nothing deleted, until a payment succeeds or you subscribe again.",
+  },
+  {
+    q: "Do I get an invoice, and is GST included?",
+    a: "Razorpay creates an invoice for every billing period of Pro. Whether a price includes tax such as GST, and how much, is shown at checkout before you pay. For a copy of an invoice, or one with your business's details, contact support from your workspace's email address.",
+    more: { href: "/contact", label: "Contact support" },
+  },
+];
+
 const PRICING: FaqItem[] = [
   {
     q: "What plans are there?",
@@ -161,14 +213,21 @@ const PRICING: FaqItem[] = [
     more: { href: "/pricing", label: "Compare the plans" },
   },
   {
-    q: "Will I be charged when I sign up?",
-    a: "No. Billing isn't live yet. Everyone starts on Free with every feature open, because plan limits aren't enforced yet. Choosing Pro just signs you up, and nothing is charged. We'll show you the terms before anything is ever charged.",
-  },
-  {
     q: "How do I sign up?",
-    a: "Sign up with your Google account. Your first sign-in creates your own private workspace, and you can start straight away.",
+    a: "Sign up with your Google account, or with your name, email address, a password and your date of birth. With an email address, you confirm it through the link we send first. Your first sign-in creates your own private workspace, and you can start straight away.",
     more: { href: "/signup", label: "Sign up free" },
   },
+  {
+    q: "Can I sign up with email and password?",
+    a: `Yes. Your email address is your username. We email you a link to confirm the address, and you can sign in once it's confirmed. Passwords are ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters, are checked against passwords exposed in known data breaches, and are stored only as a salted hash. Forgot your password? Use the link on the sign-in page and we'll email you a reset link. You can also add Google to the same account later by signing in with Google using the same address.`,
+    more: { href: "/signup", label: "Sign up free" },
+  },
+  {
+    q: "Why do you ask my date of birth?",
+    a: "Social Media Handler is only for people who are 18 or older, so we ask for your date of birth to check that. It's kept with your account and isn't shown to anyone else or used for advertising. If it shows you're under 18, we don't store it. Your country, state or region and what you do are optional.",
+    more: { href: "/privacy", label: "Read the privacy policy" },
+  },
+  ...BILLING_FAQ,
   {
     q: "Can I run it myself for free?",
     a: "Yes. The source code is on GitHub, and it runs on the free tiers of Vercel, MongoDB Atlas, Cloudinary and Upstash. The one running cost is X: posting there costs about a cent per post, paid to X.",
@@ -182,7 +241,7 @@ const SECURITY: FaqItem[] = [
   },
   {
     q: "Who can sign in?",
-    a: "Anyone with a Google account. Sign-in is with Google only, so there's no new password, and everyone who signs up gets their own private workspace.",
+    a: "Anyone 18 or older, with a Google account or with an email address and password. Everyone who signs up gets their own private workspace.",
     more: { href: "/signup", label: "Sign up free" },
   },
   {
@@ -191,7 +250,7 @@ const SECURITY: FaqItem[] = [
   },
   {
     q: "Do you use tracking or advertising cookies?",
-    a: "No. The only cookies are an httpOnly session cookie that keeps you signed in and a short-lived one used while you sign in.",
+    a: "No. The only cookies are an httpOnly session cookie that keeps you signed in and a short-lived one used while you sign in. When you pay for Pro, Razorpay Checkout may set its own cookies, for example to prevent fraud.",
   },
   {
     q: "Do you sell my data or show ads?",

@@ -1,9 +1,11 @@
 /**
  * Plans shown on /pricing; /signup?plan= names the one picked. Pure data, safe anywhere.
  *
- * Nothing here is enforced or billed yet: sign-up is open, every workspace
- * starts on Free with every feature open, and choosing Pro just signs you up.
- * Billing is a later step. Prices are proposals; change them here only.
+ * Sign-up is open and every workspace starts on Free. Pro is bought on
+ * /billing through Razorpay Subscriptions, in INR: the Razorpay plans must
+ * charge exactly the INR figures here (the Setup page checks them). USD is
+ * shown for reference only. Plan limits aren't enforced yet. Change prices
+ * here, and the Razorpay plans with them.
  */
 
 export type PlanId = "free" | "pro" | "enterprise";
@@ -51,8 +53,9 @@ export const PLANS: Plan[] = [
     tagline: "For creators and small teams who post every day.",
     price: { USD: { monthly: 19, yearly: 15 }, INR: { monthly: 1299, yearly: 999 } },
     recommended: true,
-    // Billing isn't live: this signs you up (on Free, every feature open), and nothing is charged.
-    cta: { label: "Choose Pro", href: "/signup?plan=pro" },
+    // Signs a visitor up, then opens /billing?plan=pro to choose monthly or yearly and pay
+    // (someone already signed in goes straight there: /signup sends them on to `next`).
+    cta: { label: "Choose Pro", href: "/signup?plan=pro&next=%2Fbilling%3Fplan%3Dpro" },
     highlights: [
       "15 social accounts",
       "Unlimited scheduled posts",

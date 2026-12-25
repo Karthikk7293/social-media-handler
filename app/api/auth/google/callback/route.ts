@@ -1,15 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { completeGoogleSignIn } from "@/server/auth/google";
 import { finishOAuth, safeReturnTo } from "@/server/auth/oauth-state";
-import { startSession } from "@/server/auth/session";
+import { signInWithGoogle, startUserSession } from "@/server/auth/sign-in";
+import { pathAfterSignIn } from "@/server/auth/sign-in-rules";
 import { flags } from "@/server/env";
 import { recordAudit } from "@/server/repositories/audit";
-import { upsertUserOnSignIn } from "@/server/repositories/users";
 
 /**
- * Finishes Google sign-in: checks the state cookie, verifies the ID token and
- * the access lists, creates the user and their workspace on first sign-in,
- * then starts a session.
+ * Finishes Google sign-in: checks the state cookie, verifies the ID token,
+ * then applies the account rules (server/auth/account-linking.ts): a first
+ * sign-in creates the user, a confirmed password account gets Google linked,
+ * and an unconfirmed password sign-up for the same address is taken over
+ * (its password and profile dropped). Then the session starts, on /welcome
+ * first while there's no date of birth.
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -29,14 +32,18 @@ export async function GET(request: NextRequest) {
       await recordAudit("auth.signin_denied", {}, result.reason);
       return toLogin(result.reason);
     }
-    const user = await upsertUserOnSignIn(result.profile);
-    if (user.status !== "active") {
-      await recordAudit("auth.signin_denied", { userId: user._id, workspaceId: user.workspaceId }, "disabled");
+    const outcome = await signInWithGoogle(result.profile);
+    if (!outcome.ok) {
+      await recordAudit("auth.signin_denied", { userId: outcome.userId, workspaceId: outcome.workspaceId }, "disabled");
       return toLogin("disabled");
     }
-    await startSession({ userId: user._id, email: user.email, name: user.name, picture: user.picture, version: user.sessionVersion });
-    await recordAudit("auth.signin", { userId: user._id, workspaceId: user.workspaceId });
-    return NextResponse.redirect(new URL(safeReturnTo(flow.returnTo), request.url));
+    const { user } = outcome;
+    await startUserSession(user);
+    const who = { userId: user._id, workspaceId: user.workspaceId };
+    if (outcome.tookOver) await recordAudit("auth.account_linked", who, "google took over an unconfirmed password sign-up");
+    else if (outcome.linked) await recordAudit("auth.account_linked", who, "google linked to a password account");
+    await recordAudit("auth.signin", who, outcome.created ? "google, new account" : "google");
+    return NextResponse.redirect(new URL(pathAfterSignIn(user, safeReturnTo(flow.returnTo)), request.url));
   } catch (err) {
     console.error("[auth] Google sign-in failed", err instanceof Error ? err.message : err);
     return toLogin("failed");

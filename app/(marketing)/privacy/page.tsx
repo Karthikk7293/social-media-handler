@@ -32,9 +32,27 @@ export default function PrivacyPage() {
         <dl>
           <dt>Your sign-in details</dt>
           <dd>
-            When you sign in with Google, we receive your name, email address and profile picture. We use them to create your
-            account and workspace the first time you sign in and to show who&apos;s signed in, and we keep them with the dates
+            Your name and email address, which is also your username. When you sign in with Google, we receive your name, email
+            address and profile picture from Google. When you sign up with an email address and a password, we never store the
+            password itself, only a salted scrypt hash of it that can&apos;t be turned back into the password. We also keep which
+            sign-in methods your account uses (Google, a password or both), when you confirmed your email address, and the dates
             you first and last signed in.
+          </dd>
+
+          <dt>Your profile</dt>
+          <dd>
+            Your date of birth, which we ask for to confirm you&apos;re 18 or older, and, only if you choose to give them, your
+            country, your state or region, and what you do (for example creator, developer or marketing professional). You can
+            change the optional details in Settings. If the date of birth you enter shows you&apos;re under 18, we don&apos;t store
+            it.
+          </dd>
+
+          <dt>Account emails</dt>
+          <dd>
+            If you use a password, we email you a link to confirm your address, a link to reset your password when you ask for
+            one, and a notice when your password changes. If someone tries to sign up with an address that already has an account,
+            its owner gets a short note instead. Each link works once and expires (24 hours to confirm an address, 1 hour to reset a
+            password), and we store only a hash of it. We don&apos;t send marketing email.
           </dd>
 
           <dt>Your workspace</dt>
@@ -68,18 +86,36 @@ export default function PrivacyPage() {
             store only which items you&apos;ve read or replied to. Replies you write are sent to the platform.
           </dd>
 
+          <dt>Payments</dt>
+          <dd>
+            If you subscribe to Pro, you pay in Razorpay Checkout. Razorpay collects the payment details you enter there, such as
+            card, UPI or bank details and your phone number and email address, under its own privacy policy. Card numbers and
+            bank details never reach the app. From Razorpay, the app stores only your subscription&apos;s Razorpay ID, its plan,
+            its status and the date the current period ends, with your workspace.
+          </dd>
+
           <dt>Security log</dt>
           <dd>
-            A record of security events: signing in and out, refused sign-ins, connecting or disconnecting an account, publishing or
-            deleting a post, and renaming or deleting a workspace. Each entry holds the time, the event and random ids for your user
-            and workspace, never tokens or post text. Entries are deleted automatically after 180 days.
+            A record of security events: signing up, confirming an email address, signing in and out, refused sign-ins, password
+            resets and changes, linking Google to an account, connecting or disconnecting an account, publishing or deleting a
+            post, and renaming or deleting a workspace. Each entry holds the time, the event and random ids for your user and
+            workspace, never passwords, tokens, email addresses or post text. Entries are deleted automatically after 180 days.
+          </dd>
+
+          <dt>Sign-in protection</dt>
+          <dd>
+            To slow down password guessing and email abuse, we count recent attempts for each email address and IP address. The
+            counters store a keyed hash, not the address itself, and are deleted automatically within a few hours.
           </dd>
 
           <dt>Cookies</dt>
           <dd>
             Only these two, both httpOnly: a signed session cookie that keeps you signed in (for up to 30 days, or until you
             sign out), and a short-lived cookie that protects the sign-in and account-connection steps and expires after 10
-            minutes. There are no advertising or tracking cookies.
+            minutes. There are no advertising or tracking cookies. Razorpay Checkout, which opens only when you pay, may set
+            its own cookies, for example to prevent fraud, under Razorpay&apos;s privacy policy. After you sign up or ask for a
+            reset link, your browser&apos;s session storage keeps the email address you typed so the &ldquo;check your email&rdquo;
+            page can show it; it never leaves your browser and is gone when you close the tab.
           </dd>
 
           <dt>Request logs</dt>
@@ -95,8 +131,11 @@ export default function PrivacyPage() {
           <p>Only to provide the features you use:</p>
           <ul>
             <li>to sign you in and keep your workspace private to you;</li>
+            <li>to confirm you&apos;re 18 or older;</li>
+            <li>to send the account emails described above: confirming your address, resetting your password and security notices;</li>
             <li>to publish what you write and schedule, to the accounts you choose;</li>
-            <li>to show your analytics, reports and inbox, and to send the replies you write; and</li>
+            <li>to show your analytics, reports and inbox, and to send the replies you write;</li>
+            <li>to bill you for Pro, and to keep the records that tax and accounting law require; and</li>
             <li>to keep the service secure and prevent abuse.</li>
           </ul>
           <p>
@@ -104,7 +143,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             Where the GDPR applies, we rely on providing the service you asked for (our contract with you), our legitimate
-            interest in keeping it secure, and your consent where we ask for it, such as when you connect an account.
+            interest in keeping it secure, our legal obligations, such as keeping tax records, and your consent where we ask for
+            it, such as when you connect an account.
           </p>
         </>
       ),
@@ -120,14 +160,28 @@ export default function PrivacyPage() {
               <strong>Vercel</strong>: hosting the app.
             </li>
             <li>
-              <strong>MongoDB Atlas</strong>: the database (your user record and workspace, connected accounts and their
-              encrypted tokens, posts, analytics, inbox read markers and the security log).
+              <strong>MongoDB Atlas</strong>: the database (your user record and workspace, including its plan and subscription
+              details, connected accounts and their encrypted tokens, posts, analytics, inbox read markers and the security log).
             </li>
             <li>
               <strong>Cloudinary</strong>: storing and processing the images and videos you upload.
             </li>
             <li>
               <strong>Upstash</strong>: triggering scheduled posts on time. It receives a post&apos;s ID and time, not its content.
+            </li>
+            <li>
+              <strong>Resend</strong>: sending the account emails. It receives your email address and the email itself (for example
+              the confirmation link).
+            </li>
+            <li>
+              <strong>Have I Been Pwned</strong> (Pwned Passwords): when you choose a password, the first 5 characters of its SHA-1
+              hash are sent to check that it hasn&apos;t appeared in a known data breach. Your password, the rest of its hash and
+              your email address are never sent.
+            </li>
+            <li>
+              <strong>Razorpay</strong>: processing payments for Pro. It receives the payment details you enter at checkout and
+              handles them under <a href="https://razorpay.com/privacy/">its privacy policy</a>, and it sends the app your
+              subscription&apos;s ID, plan, status and period end.
             </li>
           </ul>
           <p>
@@ -198,6 +252,14 @@ export default function PrivacyPage() {
               data&rdquo; in the app deletes your account and everything in your workspace at once.
             </li>
             <li>
+              <strong>Your profile</strong> (name, email address, password hash, date of birth, country, region and what you do):
+              until you delete your account. Changing your password replaces the old hash.
+            </li>
+            <li>
+              <strong>Email links</strong>: until they&apos;re used or expire (24 hours to confirm, 1 hour to reset), and deleted with
+              your account.
+            </li>
+            <li>
               <strong>Connected accounts</strong> (profile details and tokens): until you disconnect the account or delete your
               account. Its stored analytics are deleted at the same time.
             </li>
@@ -210,6 +272,14 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Inbox read markers</strong>: until you delete your account.
+            </li>
+            <li>
+              <strong>Subscription details</strong> (Razorpay ID, plan, status and period end): until you delete your account.
+            </li>
+            <li>
+              <strong>Billing records</strong>: records of payments and invoices that tax and accounting law require are kept for
+              as long as that law requires, even after you delete your account. Razorpay keeps its own records of each payment
+              under its policy and the law.
             </li>
             <li>
               <strong>Security log</strong>: 180 days, then deleted automatically. Entries hold ids only, which no longer lead to
@@ -230,10 +300,12 @@ export default function PrivacyPage() {
         <>
           <p>
             Each person&apos;s data is kept in their own workspace, and every request is checked against the signed-in person
-            before any data is read or changed. Platform tokens are encrypted with AES-256-GCM before they&apos;re stored. Sign-in
-            is with Google only; session cookies are signed and httpOnly, and you can sign out of every device at once in
-            Settings. The app is served over HTTPS with strict security headers, including a Content Security Policy and a
-            ban on being framed by other sites.
+            before any data is read or changed. Platform tokens are encrypted with AES-256-GCM before they&apos;re stored. You
+            sign in with Google or with your email address and a password. Passwords are stored only as salted scrypt hashes,
+            repeated attempts are slowed down, and sign-in, sign-up and password-reset answers never reveal whether an email
+            address has an account. Changing or resetting your password signs out every other device. Session cookies are
+            signed and httpOnly, and you can sign out of every device at once in Settings. The app is served over HTTPS with
+            strict security headers, including a Content Security Policy and a ban on being framed by other sites.
           </p>
           <p>
             No system is perfectly secure; if a breach affects your data, we&apos;ll tell you as the law requires.
@@ -275,8 +347,10 @@ export default function PrivacyPage() {
       title: "Children",
       body: (
         <p>
-          The service isn&apos;t meant for anyone under 18, and we don&apos;t knowingly collect their data. If you think a child has
-          given us personal data, contact us and we&apos;ll delete it.
+          The service isn&apos;t meant for anyone under 18, and we don&apos;t knowingly collect their data. Everyone gives a date of
+          birth when they sign up. If it shows they&apos;re under 18, we don&apos;t store it, we delete the new account (or sign them
+          out if it already holds data), and we explain why. If you think a child has given us personal data, contact us and
+          we&apos;ll delete it.
         </p>
       ),
     },

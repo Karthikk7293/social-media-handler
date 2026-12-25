@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
+import { BILLED_CURRENCY } from "@/lib/billing-policy";
 import { PLANS, formatPrice } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "./section-heading";
 
-/** Three compact plan cards (yearly prices in USD) and a link to /pricing. */
+/** Three compact plan cards (yearly prices in rupees, the billed currency) and a link to /pricing. */
 export function PricingTeaser() {
   return (
     <section aria-labelledby="pricing-teaser-title">
@@ -14,12 +15,12 @@ export function PricingTeaser() {
           id="pricing-teaser-title"
           eyebrow="Pricing"
           title="Start free, upgrade when you post every day"
-          lead="Billing isn't live yet: everyone starts on Free with every feature open, and nothing is charged."
+          lead="Free stays free, with no card needed. Pro is billed in rupees through Razorpay, and you can cancel any time."
           className="reveal"
         />
         <ul className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
           {PLANS.map((plan) => {
-            const price = plan.price?.USD ?? null;
+            const price = plan.price?.[BILLED_CURRENCY] ?? null;
             return (
               <li
                 key={plan.id}
@@ -38,7 +39,7 @@ export function PricingTeaser() {
                 <p className="mt-5 flex items-baseline gap-1.5">
                   {price ? (
                     <>
-                      <span className="tabular text-3xl font-semibold tracking-tight">{formatPrice(price.yearly, "USD")}</span>
+                      <span className="tabular text-3xl font-semibold tracking-tight">{formatPrice(price.yearly, BILLED_CURRENCY)}</span>
                       <span className="text-sm text-ink-2">{price.yearly > 0 ? "a month, billed yearly" : "a month"}</span>
                     </>
                   ) : (

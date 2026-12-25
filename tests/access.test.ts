@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { describe, test } from "node:test";
-import { can, resolveViewer, roleFor, type ResolveInput, type UserRecord, type Viewer } from "../server/auth/access.ts";
+import { accessProblem, can, profileIncomplete, resolveViewer, roleFor, type ResolveInput, type UserRecord, type Viewer } from "../server/auth/access.ts";
 import { emailList, isLiveConfigured, strongAuthSecret } from "../server/auth/requirements.ts";
 import { cookieNames } from "../server/auth/token.ts";
 
@@ -54,6 +54,21 @@ describe("who is calling", () => {
     assert.equal(viewer?.kind === "user" && viewer.role, "admin");
   });
 
+  test("someone without a date of birth (a Google sign-up) must finish their profile first", () => {
+    const viewer = resolveViewer(input());
+    assert.equal(viewer?.kind === "user" && viewer.needsProfile, true);
+    const complete = resolveViewer(input({ user: { ...user, dateOfBirth: "1990-05-17" } }));
+    assert.equal(complete?.kind === "user" && complete.needsProfile, false);
+  });
+
+  test("only a real date counts as a date of birth", () => {
+    assert.equal(profileIncomplete({}), true);
+    assert.equal(profileIncomplete({ dateOfBirth: null }), true);
+    assert.equal(profileIncomplete({ dateOfBirth: "" }), true);
+    assert.equal(profileIncomplete({ dateOfBirth: "1990-02-30" }), true);
+    assert.equal(profileIncomplete({ dateOfBirth: "1990-02-28" }), false);
+  });
+
   test("no session is nobody (pages show the interactive demo)", () => {
     assert.equal(resolveViewer(input({ claims: null, user: null })), null);
   });
@@ -72,7 +87,16 @@ describe("who is calling", () => {
 });
 
 describe("what each viewer may do", () => {
-  const member: Viewer = { kind: "user", userId: "u-1", email: "a@x.com", name: null, picture: null, role: "member", workspaceId: "w" };
+  const member: Viewer = {
+    kind: "user",
+    userId: "u-1",
+    email: "a@x.com",
+    name: null,
+    picture: null,
+    role: "member",
+    workspaceId: "w",
+    needsProfile: false,
+  };
   const admin: Viewer = { ...member, role: "admin" };
   const setup: Viewer = { kind: "setup" };
 
@@ -83,6 +107,20 @@ describe("what each viewer may do", () => {
     }
     assert.equal(can(setup, "workspace:read"), false);
     assert.equal(can(setup, "workspace:write"), false);
+  });
+
+  test("actions and API routes refuse someone who hasn't given their date of birth", () => {
+    const unfinished: Viewer = { ...member, needsProfile: true };
+    for (const permission of ["workspace:read", "workspace:write"] as const) {
+      assert.equal(accessProblem(member, permission), null);
+      assert.equal(accessProblem(unfinished, permission), "profile-incomplete");
+      assert.equal(accessProblem({ ...unfinished, role: "admin" }, permission), "profile-incomplete");
+      assert.equal(accessProblem(unfinished, permission, true), null, "finishing the profile, signing out, deleting the account");
+      assert.equal(accessProblem(null, permission, true), "signed-out");
+      assert.equal(accessProblem(setup, permission, true), "signed-out");
+    }
+    assert.equal(accessProblem(member, "setup:view"), "forbidden");
+    assert.equal(accessProblem(unfinished, "setup:view", true), "forbidden", "opting out never adds a permission");
   });
 
   test("Setup: admins once live; anyone before the app is configured", () => {

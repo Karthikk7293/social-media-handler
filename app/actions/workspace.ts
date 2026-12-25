@@ -4,15 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { endSession } from "@/server/auth/session";
 import { ForbiddenError, UnauthorizedError, authorize, type Authorized } from "@/server/auth/viewer";
-import { deleteWorkspaceAccounts } from "@/server/repositories/accounts";
 import { recordAudit } from "@/server/repositories/audit";
-import { deleteWorkspaceInboxState } from "@/server/repositories/inbox-state";
-import { deleteWorkspaceMetrics } from "@/server/repositories/metrics";
-import { deleteUser } from "@/server/repositories/users";
-import { deleteWorkspaceRecord, renameWorkspace } from "@/server/repositories/workspaces";
-import { clearAnalyticsCache } from "@/server/services/analytics";
-import { clearInboxCache } from "@/server/services/inbox";
-import { deleteAllWorkspacePosts } from "@/server/services/posts";
+import { renameWorkspace } from "@/server/repositories/workspaces";
+import { deleteAccountAndData } from "@/server/services/workspace";
 import { deletionConfirmed, parseWorkspaceName } from "@/lib/workspace-settings";
 
 /**
@@ -24,9 +18,9 @@ import { deletionConfirmed, parseWorkspaceName } from "@/lib/workspace-settings"
 /** `useActionState` state for the forms on /settings (null before the first submit). */
 export type WorkspaceFormState = null | { ok: true; message: string } | { ok: false; error: string };
 
-async function authorizeWrite(): Promise<Authorized | { error: string }> {
+async function authorizeWrite(options?: { allowIncompleteProfile: boolean }): Promise<Authorized | { error: string }> {
   try {
-    return await authorize("workspace:write");
+    return await authorize("workspace:write", options);
   } catch (err) {
     if (err instanceof UnauthorizedError || err instanceof ForbiddenError) return { error: err.message };
     throw err;
@@ -59,7 +53,8 @@ export async function renameWorkspaceAction(_previous: WorkspaceFormState, formD
  * the home page when done.
  */
 export async function deleteMyWorkspaceAction(_previous: WorkspaceFormState, formData: FormData): Promise<WorkspaceFormState> {
-  const auth = await authorizeWrite();
+  // Also offered on /welcome, to someone who'd rather not finish their profile.
+  const auth = await authorizeWrite({ allowIncompleteProfile: true });
   if ("error" in auth) return { ok: false, error: auth.error };
 
   const { scope, user } = auth;
@@ -68,16 +63,9 @@ export async function deleteMyWorkspaceAction(_previous: WorkspaceFormState, for
   }
 
   try {
-    // Posts first: cancels their scheduled deliveries and deletes uploaded media before the records go.
-    await deleteAllWorkspacePosts(scope);
-    clearInboxCache(scope);
-    clearAnalyticsCache(scope);
-    await deleteWorkspaceAccounts(scope);
-    await deleteWorkspaceMetrics(scope);
-    await deleteWorkspaceInboxState(scope);
-    await deleteWorkspaceRecord(scope);
-    // Last: with the user gone, every session they still have stops working on its next request.
-    await deleteUser(user.userId);
+    // Subscription, posts and media, accounts and tokens, analytics, inbox marks, the workspace,
+    // outstanding emailed links, and last the user (server/services/workspace.ts).
+    await deleteAccountAndData(scope, user.userId);
   } catch (err) {
     console.error("[workspace] delete failed:", err instanceof Error ? err.name : "unknown error");
     return { ok: false, error: "Couldn't delete everything. Nothing is lost by trying again, so please try once more." };

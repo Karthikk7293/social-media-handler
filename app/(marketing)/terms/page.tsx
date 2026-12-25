@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ContactLink } from "@/components/marketing/legal/contact";
 import { LegalDocument, type LegalSection } from "@/components/marketing/legal/legal-document";
 import { publicPageMetadata } from "@/components/marketing/legal/page-metadata";
+import { PAYMENT_METHODS, PRICE_CHANGE_NOTICE_DAYS, proPriceSentence } from "@/lib/billing-policy";
 import { SITE_NAME, legalInfo } from "@/lib/site";
 
 export const metadata = publicPageMetadata({
   title: "Terms of service",
-  description: `The terms for using ${SITE_NAME}: your connected accounts, your content, acceptable use, plans and billing, and liability.`,
+  description: `The terms for using ${SITE_NAME}: your connected accounts, your content, acceptable use, plans, payments through Razorpay, cancelling, and liability.`,
   path: "/terms",
 });
 
@@ -59,11 +60,20 @@ export default function TermsPage() {
       title: "Eligibility and your account",
       body: (
         <>
-          <p>You must be at least 18 years old to use the service.</p>
           <p>
-            You sign up and sign in with Google. Anyone with a Google account can sign up, and your first sign-in creates your
-            account and one private workspace for you. Keep your Google account secure: you&apos;re responsible for what happens
-            under your sign-in. Tell us straight away if you think someone has used it without your permission.
+            You must be at least 18 years old to use the service. We ask for your date of birth when you sign up, and the date
+            you give must be true.
+          </p>
+          <p>
+            You sign up and sign in with Google, or with your email address (your username) and a password. With a password, you
+            confirm your email address through the link we send before you can sign in. Your first sign-in creates your account
+            and one private workspace for you. The details you give us, such as your name and email address, must be accurate.
+          </p>
+          <p>
+            Keep your sign-in secure: choose a password you don&apos;t use anywhere else, don&apos;t share it, and keep your Google
+            account and email account secure too, since a password reset link goes to your email. You&apos;re responsible for what
+            happens under your sign-in. Tell us straight away if you think someone has used it without your permission, and change
+            your password in Settings.
           </p>
           <p>You can delete your account and everything in your workspace at any time under Settings in the app.</p>
         </>
@@ -140,18 +150,62 @@ export default function TermsPage() {
     },
     {
       id: "plans",
-      title: "Plans and billing",
+      title: "Plans, payments and cancellation",
       body: (
         <>
           <p>
-            The <Link href="/pricing">pricing page</Link> lists Free, Pro and Enterprise plans. Paid plans aren&apos;t billed yet.
-            Everyone starts on Free with every feature open, because plan limits aren&apos;t enforced yet. Choosing Pro only
-            signs you up, and nothing is charged. For Enterprise, <ContactLink info={info} />.
+            The <Link href="/pricing">pricing page</Link> lists the Free, Pro and Enterprise plans and what each includes. Free
+            costs nothing and needs no card. Enterprise is priced in a separate written agreement; for Enterprise,{" "}
+            <ContactLink info={info} />.
           </p>
-          <p>
-            Before we charge for anything, we&apos;ll show you the price and the billing terms, and you&apos;ll decide whether to go
-            ahead. Plans, features and prices may change before billing starts.
-          </p>
+          <h3>Payments</h3>
+          <ul>
+            <li>
+              <strong>Processor.</strong> Payments are processed by Razorpay through Razorpay Checkout. You pay with{" "}
+              {PAYMENT_METHODS}, and those details go to Razorpay, not to us.{" "}
+              <a href="https://razorpay.com/privacy/">Razorpay&apos;s privacy policy</a> covers how it handles them.
+            </li>
+            <li>
+              <strong>Currency.</strong> Pro is billed in Indian rupees (INR): {proPriceSentence()}. Prices shown in other
+              currencies are for reference only.
+            </li>
+            <li>
+              <strong>Recurring billing.</strong> Pro is paid in advance for a month or a year, and renews automatically at the
+              end of each period at the then-current price until it&apos;s cancelled. By subscribing, you authorise us, through
+              Razorpay, to charge your chosen payment method for each renewal.
+            </li>
+            <li>
+              <strong>Taxes.</strong> Whether a price includes tax such as GST, and how much, is shown at checkout before you pay.
+              The amount shown there is the amount charged.
+            </li>
+          </ul>
+          <h3>Cancelling and refunds</h3>
+          <ul>
+            <li>
+              You can cancel Pro at any time on the Billing page in the app. Cancelling stops future renewals; Pro stays on until
+              the end of the period already paid for, and then your workspace moves to Free.
+            </li>
+            <li>
+              Deleting your account cancels the subscription straight away, and the rest of the period isn&apos;t refunded.
+            </li>
+            <li>
+              Payments aren&apos;t refunded for part of a period. Refunds are given as the{" "}
+              <Link href="/refunds">Cancellation &amp; refund policy</Link> describes, for example for duplicate or mistaken
+              charges, or as the law requires.
+            </li>
+          </ul>
+          <h3>Failed payments and price changes</h3>
+          <ul>
+            <li>
+              If a renewal payment fails, Razorpay retries it. If it still can&apos;t be collected, Pro ends and your workspace
+              moves to Free until a payment succeeds or you subscribe again. Nothing in your workspace is deleted.
+            </li>
+            <li>
+              We may change prices. We&apos;ll tell you by email or in the app at least {PRICE_CHANGE_NOTICE_DAYS} days before a
+              new price applies to your subscription, and it starts with the first renewal after that. If you don&apos;t agree,
+              cancel before that renewal.
+            </li>
+          </ul>
         </>
       ),
     },
@@ -217,7 +271,7 @@ export default function TermsPage() {
       title: "Changes to these terms",
       body: (
         <p>
-          We may update these terms as the service changes, for example when billing starts. We&apos;ll change the effective date
+          We may update these terms as the service changes. We&apos;ll change the effective date
           at the top, and for important changes we&apos;ll tell you in the app or by email before they take effect. If you keep
           using the service after that, the updated terms apply. If you don&apos;t agree with them, stop using the service and ask
           us to delete your data.

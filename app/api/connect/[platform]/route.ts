@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
 import { listConnectedAccounts } from "@/server/repositories/accounts";
 import { beginOAuth } from "@/server/auth/oauth-state";
-import { UnauthorizedError, authorize, type Authorized } from "@/server/auth/viewer";
+import { authorize, type Authorized, ProfileIncompleteError, UnauthorizedError } from "@/server/auth/viewer";
 import { appUrl } from "@/server/env";
 import { safeErrorText } from "@/server/platforms/google-x-mapping";
 import { isPlatform } from "@/lib/platforms/meta";
@@ -37,6 +37,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     auth = await authorize("workspace:write");
   } catch (err) {
     if (err instanceof UnauthorizedError) redirect("/login?next=%2Faccounts");
+    if (err instanceof ProfileIncompleteError) redirect("/welcome?next=%2Faccounts");
     throw err;
   }
   const { user, scope } = auth;

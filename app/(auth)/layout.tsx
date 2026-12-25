@@ -30,8 +30,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <Link href="/privacy" className="hover:text-ink">
             Privacy
           </Link>
+          <Link href="/refunds" className="hover:text-ink">
+            Refunds
+          </Link>
           <Link href="/faq" className="hover:text-ink">
             FAQ
+          </Link>
+          <Link href="/contact" className="hover:text-ink">
+            Contact
           </Link>
         </footer>
       </div>
