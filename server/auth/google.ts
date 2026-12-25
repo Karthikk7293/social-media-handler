@@ -2,7 +2,6 @@ import "server-only";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { appUrl, config } from "../env";
 import { requestJson, withQuery } from "../platforms/http";
-import { maySignIn } from "./access";
 import type { GoogleProfile } from "../repositories/users";
 
 /** Google sign-in (OpenID Connect). YouTube access is a separate consent, done on the Accounts page. */
@@ -28,9 +27,12 @@ export function googleSignInUrl(state: string, codeChallenge: string): string {
   });
 }
 
-export type SignInResult = { ok: true; profile: GoogleProfile } | { ok: false; reason: "not_allowed" | "unverified" };
+export type SignInResult = { ok: true; profile: GoogleProfile } | { ok: false; reason: "unverified" };
 
-/** Code -> ID token -> verified email on the access lists (ADMIN_EMAILS or ALLOWED_EMAILS). */
+/**
+ * Code -> ID token -> verified email. Sign-up is open: any verified Google
+ * account may sign in, and gets its own private workspace on the first visit.
+ */
 export async function completeGoogleSignIn(code: string, codeVerifier: string): Promise<SignInResult> {
   const c = config();
   const tokens = await requestJson<{ id_token?: string }>("youtube", TOKEN_URL, {
@@ -53,7 +55,6 @@ export async function completeGoogleSignIn(code: string, codeVerifier: string): 
 
   const email = typeof payload.email === "string" ? payload.email.toLowerCase() : null;
   if (!email || payload.email_verified !== true) return { ok: false, reason: "unverified" };
-  if (!maySignIn(email, { adminEmails: c.adminEmails, allowedEmails: c.allowedEmails })) return { ok: false, reason: "not_allowed" };
 
   return {
     ok: true,

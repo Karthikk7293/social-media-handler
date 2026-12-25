@@ -11,6 +11,7 @@ const PUBLIC_PAGES: {
 }[] = [
   { path: "/", priority: 1, changeFrequency: "monthly", updated: SITE_CONTENT_UPDATED },
   { path: "/pricing", priority: 0.9, changeFrequency: "monthly", updated: SITE_CONTENT_UPDATED },
+  { path: "/demo", priority: 0.8, changeFrequency: "monthly", updated: SITE_CONTENT_UPDATED },
   { path: "/faq", priority: 0.7, changeFrequency: "monthly", updated: SITE_CONTENT_UPDATED },
   { path: "/terms", priority: 0.3, changeFrequency: "yearly", updated: LEGAL_UPDATED },
   { path: "/privacy", priority: 0.3, changeFrequency: "yearly", updated: LEGAL_UPDATED },

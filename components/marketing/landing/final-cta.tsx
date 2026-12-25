@@ -23,7 +23,7 @@ export function FinalCta({ secondary }: { secondary: { href: string; label: stri
             Get started
             <ArrowRight className="size-4" aria-hidden />
           </Link>
-          {/* A plain link: the demo entry sets a cookie, so it must only run when clicked, never on prefetch. */}
+          {/* The interactive demo: sample data, nothing saved. */}
           <a href={secondary.href} className={cn(button, "border border-accent-ink/40 text-accent-ink hover:bg-accent-ink/10")}>
             {secondary.label}
           </a>

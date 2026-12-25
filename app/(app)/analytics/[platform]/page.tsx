@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { CircleAlert, RefreshCw } from "lucide-react";
 import { comparisonLabel, pointsFor } from "@/lib/analytics/aggregate";
 import { getPlatformAnalytics, getTopPosts } from "@/server/services/analytics";
-import { requireViewer } from "@/server/auth/viewer";
+import { requireUser } from "@/server/auth/viewer";
 import { formatCompact, formatNumber, formatPercent, formatRelative } from "@/lib/format";
 import { isPlatform, PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function PlatformAnalyticsPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
-  await requireViewer();
+  await requireUser();
   const { platform } = await params;
   if (!isPlatform(platform)) notFound();
   const sp = await searchParams;

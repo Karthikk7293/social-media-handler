@@ -6,7 +6,6 @@ import { authorize, ForbiddenError, UnauthorizedError, type Authorized } from "@
 import type { WorkspaceScope } from "@/server/db/scope";
 import { flags } from "@/server/env";
 import { isOwnMediaItem } from "@/server/services/media";
-import { demoAccountById } from "@/server/demo/workspace";
 import { listConnectedAccounts } from "@/server/repositories/accounts";
 import { recordAudit } from "@/server/repositories/audit";
 import { PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
@@ -29,16 +28,13 @@ import type { AccountId, ActionResult, ConnectedAccountView, Platform, PlatformR
 /**
  * Publishing actions: save, schedule, publish, reschedule, delete, duplicate.
  * Each one is a public endpoint, so each checks for itself: it validates its
- * input, authorizes "workspace:write", and for a demo viewer returns a
- * simulated result without saving anything. For a signed-in user every read
- * and write goes through their workspace scope, so a post or account id
- * from another workspace finds nothing.
+ * input and authorizes "workspace:write" (signed-in users only). Every read
+ * and write goes through the user's workspace scope, so a post or account
+ * id from another workspace finds nothing.
  */
 
 export type PostActionData = { id: string; status: PostStatus };
 export type PostActionResult = ActionResult<PostActionData>;
-
-const DEMO_MESSAGE = "Demo mode — not saved";
 
 /* ---------- Input schemas ---------- */
 
@@ -162,16 +158,11 @@ function checkDraft(input: z.infer<typeof draftSchema>, intent: ValidationIntent
 }
 
 /**
- * Every target must be an account this workspace may post to: a demo
- * account for a demo viewer, an account connected to the user's own
- * workspace otherwise. For scheduling and publishing, accounts that need
- * reconnecting are refused.
+ * Every target must be an account connected to the user's own workspace.
+ * For scheduling and publishing, accounts that need reconnecting are
+ * refused.
  */
-async function checkAccounts(accountIds: readonly AccountId[], scope: WorkspaceScope | null, intent: ValidationIntent): Promise<void> {
-  if (!scope) {
-    if (accountIds.some((id) => !demoAccountById(id))) throw new ActionError("Pick accounts from the list.");
-    return;
-  }
+async function checkAccounts(accountIds: readonly AccountId[], scope: WorkspaceScope, intent: ValidationIntent): Promise<void> {
   const connected = await listConnectedAccounts(scope);
   const byId = new Map<AccountId, ConnectedAccountView>(connected.map((a) => [a.id, a]));
   const missing = accountIds.filter((id) => !byId.has(id));
@@ -202,12 +193,12 @@ function checkMedia(scope: WorkspaceScope, content: Pick<PostContent, "media">):
   }
 }
 
-/** All checks for a composer payload; returns the content to save. `scope` is null for a demo viewer. */
-async function prepare(input: z.infer<typeof draftSchema>, scope: WorkspaceScope | null, intent: ValidationIntent): Promise<PostContent> {
+/** All checks for a composer payload; returns the content to save. */
+async function prepare(input: z.infer<typeof draftSchema>, scope: WorkspaceScope, intent: ValidationIntent): Promise<PostContent> {
   checkDraft(input, intent);
   const content = toContent(input);
   await checkAccounts(content.accountIds, scope, intent);
-  if (scope) checkMedia(scope, content);
+  checkMedia(scope, content);
   return content;
 }
 
@@ -267,7 +258,6 @@ export async function saveDraft(payload: DraftPayload): Promise<PostActionResult
     const parsed = draftSchema.safeParse(payload);
     if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
     const content = await prepare(parsed.data, auth.scope, "draft");
-    if (auth.demo) return { ok: true, demo: true, message: DEMO_MESSAGE };
 
     // A draft keeps its planned time (it shows on the calendar) but has no timer.
     const plannedAt = parsed.data.scheduledAt ? new Date(parsed.data.scheduledAt) : null;
@@ -283,7 +273,6 @@ export async function schedulePost(payload: DraftPayload): Promise<PostActionRes
     const parsed = draftSchema.safeParse(payload);
     if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
     const content = await prepare(parsed.data, auth.scope, "schedule");
-    if (auth.demo) return { ok: true, demo: true, message: DEMO_MESSAGE };
 
     const at = new Date(parsed.data.scheduledAt as string);
     const saved = await persist(auth.scope, parsed.data.id, content, "scheduled", at);
@@ -314,7 +303,6 @@ export async function publishNow(payload: DraftPayload | { id: string }): Promis
     let id: string;
     let accountIds: AccountId[];
     if (!("text" in parsed.data)) {
-      if (auth.demo) return { ok: true, demo: true, message: DEMO_MESSAGE };
       const existing = await getPostDoc(auth.scope, parsed.data.id);
       if (!existing) throw new ActionError("This post no longer exists.");
       if (!EDITABLE_STATUSES.includes(existing.status)) {
@@ -336,7 +324,6 @@ export async function publishNow(payload: DraftPayload | { id: string }): Promis
       await cancelPublish(existing.qstashMessageId);
     } else {
       const content = await prepare(parsed.data, auth.scope, "publish");
-      if (auth.demo) return { ok: true, demo: true, message: DEMO_MESSAGE };
       const saved = await persist(auth.scope, parsed.data.id, content, "draft", null);
       await cancelPublish(saved.previousMessageId);
       id = saved.id;
@@ -370,7 +357,6 @@ export async function reschedule(payload: { id: string; scheduledAt: string }): 
     if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
     const at = new Date(parsed.data.scheduledAt);
     if (at.getTime() < Date.now() + 60_000) return { ok: false, error: "Pick a time at least a minute from now." };
-    if (auth.demo) return { ok: true, demo: true, message: DEMO_MESSAGE };
 
     const existing = await getPostDoc(auth.scope, parsed.data.id);
     if (!existing) throw new ActionError("This post no longer exists.");
@@ -397,7 +383,6 @@ export async function deletePost(id: string): Promise<PostActionResult> {
   return run(async (auth) => {
     const parsed = idSchema.safeParse(id);
     if (!parsed.success) return { ok: false, error: "Invalid post id." };
-    if (auth.demo) return { ok: true, demo: true, message: DEMO_MESSAGE };
 
     const deleted = await deletePostUnlessPublishing(auth.scope, parsed.data);
     if (!deleted) {
@@ -421,7 +406,6 @@ export async function duplicatePost(id: string): Promise<PostActionResult> {
   return run(async (auth) => {
     const parsed = idSchema.safeParse(id);
     if (!parsed.success) return { ok: false, error: "Invalid post id." };
-    if (auth.demo) return { ok: true, demo: true, message: DEMO_MESSAGE };
 
     const source = await getPostDoc(auth.scope, parsed.data);
     if (!source) throw new ActionError("This post no longer exists.");

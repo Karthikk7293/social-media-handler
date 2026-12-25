@@ -1,5 +1,5 @@
 import "server-only";
-import { requireViewer, scopeOf, type DemoViewer, type UserViewer } from "../auth/viewer";
+import { requireUser, scopeOf, type UserViewer } from "../auth/viewer";
 import type { WorkspaceScope } from "../db/scope";
 import { getInboxStates, markInboxReplied, setInboxRead, type InboxReadState } from "../repositories/inbox-state";
 import { demoAccountById, demoAccountViews } from "../demo/workspace";
@@ -65,9 +65,6 @@ const CACHE_TTL_MS = { free: 2 * 60_000, paid: 15 * 60_000 };
 const PAID_REFRESH_FLOOR_MS = 60_000;
 /** Most accounts cached per server instance, across all workspaces. */
 const CACHE_MAX_ENTRIES = 500;
-
-/** What a visitor trying the demo reads next to a Demo badge. */
-const VISITOR_REASON = "Sample data. Sign in to see your own inbox.";
 
 class InboxTimeoutError extends Error {
   constructor(name: string) {
@@ -234,30 +231,29 @@ function toInboxAccount(view: ConnectedAccountView, live: boolean, error?: strin
 /* ---------- Reads ---------- */
 
 /**
- * Everything the inbox page shows, for whoever is looking: sample data for a
- * demo viewer, the user's own workspace otherwise. Someone who is neither is
- * sent to /login. Never throws for one account's failure: that account
- * carries the error and everything else still renders.
+ * Everything the inbox page shows: the signed-in user's own workspace.
+ * Anyone else sees the interactive demo instead. Never throws for one
+ * account's failure: that account carries the error and everything else
+ * still renders.
  */
 export async function getInbox(options: { fresh?: boolean } = {}): Promise<InboxData> {
-  const viewer = await requireViewer();
+  const viewer = await requireUser();
   const mode = await getWorkspaceMode();
   const now = new Date();
-  if (viewer.kind === "demo" || !mode.storage) return demoInbox(viewer, mode, now);
+  if (!mode.storage) return demoInbox(viewer, mode, now);
   return userInbox(viewer, mode, now, options.fresh === true);
 }
 
 /** Sample data for every platform; nothing is fetched or read from the database. */
-function demoInbox(viewer: DemoViewer | UserViewer, mode: WorkspaceMode, now: Date): InboxData {
-  const linkViewer = viewer.kind === "demo" ? viewer : { kind: "user" as const, admin: viewer.role === "admin" };
-  const visitor = viewer.kind === "demo" && viewer.reason === "visitor";
+function demoInbox(viewer: UserViewer, mode: WorkspaceMode, now: Date): InboxData {
+  const linkViewer = { admin: viewer.role === "admin" };
   const statuses: InboxPlatformStatus[] = PLATFORMS.map((platform) => {
     const pm = mode.platforms[platform];
     return {
       platform,
       live: false,
       state: pm.state,
-      reason: visitor ? VISITOR_REASON : pm.reason,
+      reason: pm.reason,
       fixHref: inboxFixHref(pm.state, linkViewer),
       accounts: demoAccountViews(platform, now).map((a) => toInboxAccount(a, false)),
     };
@@ -268,7 +264,7 @@ function demoInbox(viewer: DemoViewer | UserViewer, mode: WorkspaceMode, now: Da
 /** The user's own workspace: live accounts fetched, demo items for platforms that aren't live. */
 async function userInbox(viewer: UserViewer, mode: WorkspaceMode, now: Date, fresh: boolean): Promise<InboxData> {
   const scope = scopeOf(viewer);
-  const linkViewer = { kind: "user" as const, admin: viewer.role === "admin" };
+  const linkViewer = { admin: viewer.role === "admin" };
   const liveAccounts = liveAccountsOf(mode);
   const demoPlatforms = PLATFORMS.filter((p) => !mode.platforms[p].liveData);
 

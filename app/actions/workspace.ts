@@ -13,7 +13,6 @@ import { deleteWorkspaceRecord, renameWorkspace } from "@/server/repositories/wo
 import { clearAnalyticsCache } from "@/server/services/analytics";
 import { clearInboxCache } from "@/server/services/inbox";
 import { deleteAllWorkspacePosts } from "@/server/services/posts";
-import { forgetWaitlistEmail } from "@/server/services/waitlist";
 import { deletionConfirmed, parseWorkspaceName } from "@/lib/workspace-settings";
 
 /**
@@ -23,7 +22,7 @@ import { deletionConfirmed, parseWorkspaceName } from "@/lib/workspace-settings"
  */
 
 /** `useActionState` state for the forms on /settings (null before the first submit). */
-export type WorkspaceFormState = null | { ok: true; demo: boolean; message: string } | { ok: false; error: string };
+export type WorkspaceFormState = null | { ok: true; message: string } | { ok: false; error: string };
 
 async function authorizeWrite(): Promise<Authorized | { error: string }> {
   try {
@@ -40,7 +39,6 @@ export async function renameWorkspaceAction(_previous: WorkspaceFormState, formD
 
   const auth = await authorizeWrite();
   if ("error" in auth) return { ok: false, error: auth.error };
-  if (auth.demo) return { ok: true, demo: true, message: "This is the demo, so nothing was renamed." };
 
   try {
     await renameWorkspace(auth.scope, parsed.name);
@@ -51,7 +49,7 @@ export async function renameWorkspaceAction(_previous: WorkspaceFormState, formD
   // The name isn't logged: ids only.
   await recordAudit("workspace.rename", { userId: auth.user.userId, workspaceId: auth.user.workspaceId });
   revalidatePath("/settings");
-  return { ok: true, demo: false, message: "Saved." };
+  return { ok: true, message: "Saved." };
 }
 
 /**
@@ -63,7 +61,6 @@ export async function renameWorkspaceAction(_previous: WorkspaceFormState, formD
 export async function deleteMyWorkspaceAction(_previous: WorkspaceFormState, formData: FormData): Promise<WorkspaceFormState> {
   const auth = await authorizeWrite();
   if ("error" in auth) return { ok: false, error: auth.error };
-  if (auth.demo) return { ok: false, error: "The demo has no account to delete." };
 
   const { scope, user } = auth;
   if (!deletionConfirmed(formData.get("confirmEmail"), user.email)) {
@@ -85,7 +82,6 @@ export async function deleteMyWorkspaceAction(_previous: WorkspaceFormState, for
     console.error("[workspace] delete failed:", err instanceof Error ? err.name : "unknown error");
     return { ok: false, error: "Couldn't delete everything. Nothing is lost by trying again, so please try once more." };
   }
-  await forgetWaitlistEmail(user.email);
   await recordAudit("workspace.delete", { userId: user.userId, workspaceId: user.workspaceId });
   await endSession();
   redirect("/?deleted=1");

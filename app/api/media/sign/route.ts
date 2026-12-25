@@ -41,9 +41,9 @@ export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "Cross-site request refused." }, { status: 403, headers: noStore });
   }
-  if (auth.demo || !flags.media()) {
+  if (!flags.media()) {
     return NextResponse.json(
-      { error: "Uploads are off: this workspace is in demo mode or Cloudinary isn't configured." },
+      { error: "Uploads are off: Cloudinary isn't configured." },
       { status: 400, headers: noStore },
     );
   }

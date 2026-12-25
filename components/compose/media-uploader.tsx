@@ -123,8 +123,6 @@ export function MediaUploader({
   onRemove,
   onMove,
   uploads,
-  demo,
-  visitor,
   canSetup,
   problems,
 }: {
@@ -133,9 +131,6 @@ export function MediaUploader({
   onRemove: (key: string) => void;
   onMove: (key: string, delta: -1 | 1) => void;
   uploads: boolean;
-  demo: boolean;
-  /** A visitor trying the demo of a live app (sign in, rather than add keys). */
-  visitor: boolean;
   /** The viewer can open Setup (admins); members get an explanation without a link. */
   canSetup: boolean;
   /** Media problems from validation, shown under the list. */
@@ -161,15 +156,11 @@ export function MediaUploader({
         </span>
         {!uploads ? (
           <DemoBadge
-            href={visitor ? "/login" : demo ? "/setup#auth" : canSetup ? "/setup#media" : null}
+            href={canSetup ? "/setup#media" : null}
             reason={
-              visitor
-                ? "Sample workspace: files stay in your browser for the preview and aren't uploaded anywhere. Sign in to upload your own."
-                : demo
-                  ? "Demo workspace: files stay in your browser for the preview and aren't uploaded anywhere."
-                  : canSetup
-                    ? "Files stay in your browser for the preview. Uploads are stored once the Cloudinary keys (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) are added."
-                    : "Files stay in your browser for the preview. Uploads aren't turned on for this app yet."
+              canSetup
+                ? "Files stay in your browser for the preview. Uploads are stored once the Cloudinary keys (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) are added."
+                : "Files stay in your browser for the preview. Uploads aren't turned on for this app yet."
             }
           />
         ) : null}
@@ -215,7 +206,7 @@ export function MediaUploader({
         <p className="text-xs text-ink-2">
           JPG, PNG or WebP up to {mb(MEDIA_RULES.image.maxBytes)}; MP4 or MOV up to {mb(MEDIA_RULES.video.maxBytes)}.
         </p>
-        {!uploads && !demo ? (
+        {!uploads ? (
           <p className="text-xs font-medium text-bad">Posts with media can&apos;t be saved until Cloudinary is set up.</p>
         ) : null}
       </div>

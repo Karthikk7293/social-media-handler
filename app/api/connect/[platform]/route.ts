@@ -39,8 +39,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (err instanceof UnauthorizedError) redirect("/login?next=%2Faccounts");
     throw err;
   }
-  // Demo viewers see sample accounts only; nothing can be connected.
-  if (auth.demo) redirect("/accounts?error=demo");
   const { user, scope } = auth;
 
   const adapter = getAdapter(platform);

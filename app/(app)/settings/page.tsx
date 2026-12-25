@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LogOut, Settings } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { signOutEverywhereAction } from "@/app/actions/auth";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDayLong } from "@/lib/format";
 import { WORKSPACE_NAME_MAX } from "@/lib/workspace-settings";
-import { requireUserViewer, requireViewer } from "@/server/auth/viewer";
+import { requireUser } from "@/server/auth/viewer";
 import { getWorkspaceSettings } from "@/server/services/workspace";
 import { DeleteAccount } from "./delete-account";
 import { WorkspaceNameForm } from "./workspace-name-form";
@@ -20,33 +18,11 @@ const TITLE = "Workspace & privacy";
 
 /**
  * The signed-in user's own account and workspace: rename it, sign out
- * everywhere, or delete everything. Demo visitors are sent to /login (by
- * proxy.ts and requireUserViewer); while the app isn't configured there's no
- * account yet, so it points to Setup instead.
+ * everywhere, or delete everything. Signed-out visitors never get here
+ * (proxy.ts sends them to /login, and requireUser to the demo).
  */
 export default async function SettingsPage() {
-  const viewer = await requireViewer();
-  if (viewer.kind === "demo" && viewer.reason === "setup") {
-    return (
-      <>
-        <PageHeader title={TITLE} />
-        <Card>
-          <EmptyState
-            icon={<Settings className="size-6" aria-hidden />}
-            title="No account yet"
-            description="This is the open demo, so there's no account or saved data to manage. Once sign-in and the database are set up, each person who signs in manages their own workspace here."
-            action={
-              <Link href="/setup" className={buttonClass("primary", "md")}>
-                Open Setup
-              </Link>
-            }
-          />
-        </Card>
-      </>
-    );
-  }
-
-  const user = await requireUserViewer();
+  const user = await requireUser();
   const workspace = await getWorkspaceSettings();
 
   return (
@@ -108,12 +84,12 @@ export default async function SettingsPage() {
               <li>Your connected accounts and their encrypted tokens</li>
               <li>Your posts, drafts and schedules, and the media you uploaded</li>
               <li>Your stored analytics and inbox read markers</li>
-              <li>Your workspace, your account, and your early-access sign-up if you joined the list</li>
+              <li>Your workspace and your account</li>
             </ul>
             <p>
               Posts already published stay on Instagram, Facebook, YouTube and X; delete them there if you want them gone. A
-              security log entry recording the deletion (ids only, no content) is kept for 180 days. You can sign in again later
-              and start with an empty workspace, if your address is still invited.
+              security log entry recording the deletion (ids only, no content) is kept for 180 days. You can sign up again later
+              and start with an empty workspace.
             </p>
             <div>
               <DeleteAccount email={user.email} />

@@ -3,32 +3,41 @@ import { envValue, isLiveConfigured } from "@/server/auth/requirements";
 import { cookieNames, verifySession } from "@/server/auth/token";
 
 /**
- * Optimistic gate for the app pages, run before they render. When the app
- * is live, a visitor needs a valid session cookie or the "Try the demo"
- * cookie, otherwise they go to /login. Setup and Sign-ups need a session.
+ * Optimistic gate for the app pages, run before they render. Without a valid
+ * session cookie a visitor sees the interactive demo (/demo) instead of a
+ * workspace page, and /login for Settings and Setup; either way the page they
+ * asked for rides along as ?next=, so signing in brings them back to it.
+ * Before the app is configured nobody can sign in, so every page but Setup
+ * (the configuration checklist) shows the demo.
  *
  * This only reads cookies; it can't see the database. The real checks
- * (user still exists and is allowed, role, workspace) happen in
+ * (user still exists and is active, role, workspace) happen in
  * server/auth/viewer.ts, which every page, action and route calls.
  */
-const SIGNED_IN_ONLY = ["/setup", "/signups", "/settings"];
+const SIGNED_IN_ONLY = ["/setup", "/settings"];
+
+function under(path: string, prefixes: readonly string[]): boolean {
+  return prefixes.some((p) => path === p || path.startsWith(`${p}/`));
+}
+
+function redirectWithNext(request: NextRequest, to: "/demo" | "/login") {
+  const url = new URL(to, request.url);
+  const next = request.nextUrl.pathname + request.nextUrl.search;
+  if (next !== "/") url.searchParams.set("next", next);
+  return NextResponse.redirect(url);
+}
 
 export async function proxy(request: NextRequest) {
-  if (!isLiveConfigured(process.env)) return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  if (!isLiveConfigured(process.env)) {
+    return path === "/setup" || path.startsWith("/setup/") ? NextResponse.next() : redirectWithNext(request, "/demo");
+  }
 
-  const names = cookieNames();
   // Read exactly as server/env.ts does (trimmed), or a stray space would loop every visitor through /login.
-  const session = await verifySession(request.cookies.get(names.session)?.value, envValue(process.env, "AUTH_SECRET"));
+  const session = await verifySession(request.cookies.get(cookieNames().session)?.value, envValue(process.env, "AUTH_SECRET"));
   if (session) return NextResponse.next();
 
-  const path = request.nextUrl.pathname;
-  const demo = request.cookies.get(names.demo)?.value === "1";
-  if (demo && !SIGNED_IN_ONLY.some((p) => path === p || path.startsWith(`${p}/`))) return NextResponse.next();
-
-  const login = new URL("/login", request.url);
-  const next = path + request.nextUrl.search;
-  if (next !== "/") login.searchParams.set("next", next);
-  return NextResponse.redirect(login);
+  return redirectWithNext(request, under(path, SIGNED_IN_ONLY) ? "/login" : "/demo");
 }
 
 export const config = {
@@ -43,6 +52,5 @@ export const config = {
     "/accounts/:path*",
     "/settings/:path*",
     "/setup/:path*",
-    "/signups/:path*",
   ],
 };

@@ -7,7 +7,6 @@ import {
   ListChecks,
   Plug,
   ShieldCheck,
-  UserPlus,
   Settings,
   SquarePen,
   type LucideIcon,
@@ -19,16 +18,15 @@ import {
  */
 export type ShellViewer =
   | { kind: "user"; role: "admin" | "member"; email: string; name: string | null; picture: string | null }
-  | { kind: "demo"; reason: "setup" | "visitor" };
+  /** The app isn't configured yet: only Setup is open. */
+  | { kind: "setup" };
 
 /** Which optional pages this viewer may open (decided on the server with can()). */
 export interface ShellAccess {
+  /** The workspace pages (dashboard, publishing, inbox, accounts, settings): signed-in users. */
+  workspace: boolean;
   /** Setup: admins, or everyone while the app isn't configured. */
   setup: boolean;
-  /** The early-access list: admins. */
-  signups: boolean;
-  /** Workspace & privacy: signed-in users. */
-  settings: boolean;
 }
 
 export interface NavItem {
@@ -50,34 +48,33 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: null,
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/analytics/instagram", label: "Analytics", icon: ChartLine, match: ["/analytics"] },
-      { href: "/reports", label: "Reports", icon: FileChartColumn },
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, requires: "workspace" },
+      { href: "/analytics/instagram", label: "Analytics", icon: ChartLine, match: ["/analytics"], requires: "workspace" },
+      { href: "/reports", label: "Reports", icon: FileChartColumn, requires: "workspace" },
     ],
   },
   {
     title: "Publish",
     items: [
-      { href: "/compose", label: "Compose", icon: SquarePen },
-      { href: "/calendar", label: "Calendar", icon: CalendarDays },
-      { href: "/posts", label: "Posts", icon: ListChecks },
+      { href: "/compose", label: "Compose", icon: SquarePen, requires: "workspace" },
+      { href: "/calendar", label: "Calendar", icon: CalendarDays, requires: "workspace" },
+      { href: "/posts", label: "Posts", icon: ListChecks, requires: "workspace" },
     ],
   },
   {
     title: "Engage",
-    items: [{ href: "/inbox", label: "Inbox", icon: Inbox }],
+    items: [{ href: "/inbox", label: "Inbox", icon: Inbox, requires: "workspace" }],
   },
   {
     title: "Workspace",
     items: [
-      { href: "/accounts", label: "Accounts", icon: Plug },
-      { href: "/settings", label: "Settings", icon: ShieldCheck, requires: "settings" },
+      { href: "/accounts", label: "Accounts", icon: Plug, requires: "workspace" },
+      { href: "/settings", label: "Settings", icon: ShieldCheck, requires: "workspace" },
     ],
   },
   {
     title: "Admin",
     items: [
-      { href: "/signups", label: "Sign-ups", icon: UserPlus, requires: "signups" },
       { href: "/setup", label: "Setup", icon: Settings, requires: "setup" },
     ],
   },

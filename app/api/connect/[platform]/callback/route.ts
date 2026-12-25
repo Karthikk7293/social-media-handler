@@ -34,7 +34,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (err instanceof UnauthorizedError) redirect("/login?next=%2Faccounts");
     throw err;
   }
-  if (auth.demo) redirect(back({ error: "demo" }));
   const { user, scope } = auth;
 
   // Checked before anything else in the query is trusted, provider error text included.

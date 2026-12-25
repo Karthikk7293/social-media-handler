@@ -1,0 +1,974 @@
+/*
+ * Calendar demo (stop 01 of the interactive demo). Colours come from the --smh-*
+ * tokens the shell sets in demo.module.css. Motion is transform and opacity only; with
+ * reduced motion everything shows in its final state and toasts fade without sliding.
+ */
+.root {
+  position: relative;
+  container-type: inline-size;
+  color: var(--smh-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Status colours, shared by chips, the popover, the legend and the ghost. */
+.root [data-status="published"] {
+  --tone: var(--smh-good);
+}
+.root [data-status="scheduled"],
+.root [data-status="publishing"] {
+  --tone: var(--smh-accent);
+}
+.root [data-status="draft"],
+.root [data-status="partial"] {
+  --tone: var(--smh-warn);
+}
+.root [data-status="failed"] {
+  --tone: var(--smh-bad);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Header ------------------------------------------------------------------------------ */
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 14px 16px 8px;
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-right: auto;
+}
+.month {
+  color: var(--smh-text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.range {
+  color: var(--smh-subtle);
+  font-family: var(--demo-mono);
+  font-size: 11.5px;
+}
+.accounts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--smh-subtle);
+  font-size: 12px;
+}
+.stack {
+  display: inline-flex;
+}
+.avatar {
+  display: block;
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px var(--smh-surface);
+}
+.avatar + .avatar {
+  margin-left: -5px;
+}
+.replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--smh-line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--smh-muted);
+  font-family: var(--demo-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.replay:hover {
+  border-color: var(--smh-accent);
+  color: var(--smh-text);
+}
+.replay svg {
+  transition: transform 450ms var(--smh-ease);
+}
+.replay:hover svg {
+  transform: rotate(-200deg);
+}
+.replay:focus-visible,
+.add:focus-visible,
+.root .chip:focus-visible {
+  outline: 2px solid var(--smh-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Grid -------------------------------------------------------------------------------- */
+
+/* Below ~700px the week keeps its seven columns and scrolls sideways inside the frame. */
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 16px 12px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--smh-line-strong) transparent;
+}
+.board {
+  min-width: 672px;
+}
+.weekdays,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.weekdays {
+  padding-bottom: 6px;
+  color: var(--smh-subtle);
+  font-family: var(--demo-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.weekdays span {
+  padding-left: 8px;
+}
+.grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 7px 6px 8px;
+  border: 1px solid var(--smh-line);
+  border-radius: 10px;
+  background: rgba(27, 32, 41, 0.55);
+}
+.day[data-past] {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.014) 0 6px, transparent 6px 12px),
+    rgba(15, 18, 23, 0.7);
+}
+.day[data-today] {
+  border-color: var(--smh-accent);
+  box-shadow:
+    0 0 0 1px var(--smh-accent-soft),
+    0 0 26px -10px rgba(106, 165, 245, 0.55);
+}
+/* Drop overlay: a faint outline on every day that can take the post, a full one on the target. */
+.day::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1.5px dashed var(--smh-accent);
+  border-radius: inherit;
+  background: var(--smh-accent-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--smh-ease);
+}
+.root[data-moving] .day:not([data-past]):not([data-target])::after {
+  background: transparent;
+  opacity: 0.4;
+}
+.day[data-target="ok"]::after {
+  opacity: 1;
+}
+.day[data-target="past"]::after {
+  border-color: var(--smh-warn);
+  background: rgba(241, 184, 114, 0.08);
+  opacity: 1;
+}
+/* Today's ring pings once as the calendar comes in. */
+.day[data-today]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--smh-accent);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dayHead {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 18px;
+  padding: 0 2px;
+}
+.date {
+  margin: 0;
+  color: var(--smh-muted);
+  font-family: var(--demo-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.day[data-past] .date {
+  color: var(--smh-subtle);
+}
+.day[data-today] .date {
+  color: var(--smh-text);
+  font-weight: 700;
+}
+.todayTag,
+.dropTag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--smh-text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+.todayTag {
+  border: 1px solid rgba(106, 165, 245, 0.5);
+  background: var(--smh-accent-soft);
+}
+.dropTag {
+  margin-left: auto;
+  border: 1px solid rgba(106, 165, 245, 0.5);
+  background: rgba(106, 165, 245, 0.2);
+  animation: tagIn 200ms var(--smh-ease) both;
+}
+.day[data-target="past"] .dropTag {
+  border-color: rgba(241, 184, 114, 0.5);
+  background: rgba(241, 184, 114, 0.16);
+}
+
+.posts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.posts li {
+  min-width: 0;
+}
+
+/* "+" on an empty day from today on: shows on hover or focus, always faintly on touch screens. */
+.add {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 40px;
+  border: 1px dashed var(--smh-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--smh-muted);
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 180ms var(--smh-ease),
+    transform 180ms var(--smh-ease);
+}
+.day:hover .add,
+.add:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+.add:hover {
+  border-color: var(--smh-accent);
+  background: var(--smh-accent-soft);
+  color: var(--smh-text);
+}
+@media (hover: none) {
+  .add {
+    opacity: 0.7;
+    transform: none;
+  }
+}
+
+/* ---- Post chip --------------------------------------------------------------------------- */
+
+.root .chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 7px 6px 9px;
+  border: 1px solid var(--smh-line);
+  border-radius: 8px;
+  background: var(--smh-surface-2);
+  box-shadow: inset 2px 0 0 var(--tone);
+  color: var(--smh-text);
+  font: inherit;
+  text-align: left;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    transform 180ms var(--smh-ease),
+    opacity 200ms var(--smh-ease);
+}
+/* The lift's shadow lives on a pseudo-element so only its opacity animates. */
+.chip::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--smh-line-strong);
+  border-radius: inherit;
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--smh-ease);
+}
+.chip:hover,
+.chip:focus-visible,
+.chip[data-open] {
+  transform: translateY(-2px);
+}
+.chip:hover::before,
+.chip:focus-visible::before,
+.chip[data-open]::before {
+  opacity: 1;
+}
+.chip[data-movable] {
+  cursor: grab;
+  touch-action: none;
+}
+.chip[data-movable]:active {
+  cursor: grabbing;
+}
+.root .chip[data-status="draft"] {
+  border-style: dashed;
+  border-color: var(--smh-line-strong);
+}
+.root .chip[data-status="failed"] {
+  background: linear-gradient(rgba(255, 143, 143, 0.06), rgba(255, 143, 143, 0.06)), var(--smh-surface-2);
+}
+
+/* Being dragged: the chip stays behind as a placeholder while the ghost follows the pointer. */
+.root .chip[data-lifted="drag"] {
+  border-style: dashed;
+  border-color: var(--smh-accent);
+  opacity: 0.4;
+  transform: none;
+}
+/* Picked up with the keyboard. */
+.root .chip[data-lifted="held"] {
+  border-color: var(--smh-accent);
+  transform: translateY(-3px) scale(1.03);
+}
+.chip[data-lifted="held"]::before {
+  opacity: 1;
+}
+
+/* Today's live post: a pulse as it starts going out, a burst when it's out. */
+.chip::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 1.5px solid var(--tone);
+  border-radius: 11px;
+  opacity: 0;
+  pointer-events: none;
+}
+.chip[data-live="publishing"]::after {
+  animation: ringPulse 700ms var(--smh-ease) both;
+}
+.chip[data-live="done"]::after {
+  animation: ringBurst 650ms var(--smh-ease) both;
+}
+.chip[data-live="done"] .status svg {
+  animation: iconPop 420ms var(--smh-ease) both;
+}
+.root .chip[data-fresh] {
+  animation: popIn 420ms var(--smh-ease) both;
+}
+
+.chipTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 4px;
+  min-width: 0;
+}
+.time {
+  color: var(--smh-muted);
+  font-family: var(--demo-mono);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+.icons {
+  display: inline-flex;
+  flex: none;
+}
+.icons svg {
+  display: block;
+  border-radius: 3.5px;
+  box-shadow: 0 0 0 1.5px var(--smh-surface-2);
+}
+.icons svg + svg {
+  margin-left: -3px;
+}
+.title {
+  display: block;
+  overflow: hidden;
+  color: var(--smh-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chipFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px 4px;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--tone);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.status svg {
+  flex: none;
+}
+.format {
+  padding: 0 5px;
+  border: 1px solid var(--smh-line-strong);
+  border-radius: 4px;
+  color: var(--smh-muted);
+  font-size: 9.5px;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.spin {
+  transform-origin: 50% 50%;
+  animation: spin 700ms linear infinite;
+}
+
+/* ---- Ghost (follows the pointer while dragging) ----------------------------------------- */
+
+.ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  opacity: 0;
+  pointer-events: none;
+}
+.ghost[data-on] {
+  opacity: 1;
+}
+.root .ghostChip {
+  border-color: var(--smh-accent);
+  background: var(--smh-surface-3);
+  box-shadow:
+    inset 2px 0 0 var(--tone),
+    0 26px 44px -18px rgba(0, 0, 0, 0.95);
+  transform: rotate(-2.5deg) scale(1.04);
+  animation: ghostIn 180ms var(--smh-ease) both;
+}
+
+/* ---- Footer legend ---------------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 2px 16px 14px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tone);
+  font-size: 12px;
+}
+.count {
+  display: inline-block;
+  color: var(--smh-text);
+  font-family: var(--demo-mono);
+  font-weight: 600;
+  animation: bump 320ms var(--smh-ease) both;
+}
+.legendLabel {
+  color: var(--smh-muted);
+}
+.swipe {
+  display: none;
+  color: var(--smh-subtle);
+  font-size: 11.5px;
+}
+@container (max-width: 703px) {
+  .swipe {
+    display: block;
+  }
+}
+
+/* ---- Popover ----------------------------------------------------------------------------- */
+
+.popover {
+  position: absolute;
+  z-index: 35;
+  pointer-events: none;
+}
+.popover[data-place="above"] {
+  transform: translateY(-100%);
+}
+.popInner {
+  position: relative;
+  padding: 12px 13px;
+  border: 1px solid var(--smh-line-strong);
+  border-radius: 12px;
+  background: var(--smh-surface-3);
+  box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.9);
+  animation: popUp 180ms var(--smh-ease) both;
+}
+.popover[data-place="below"] .popInner {
+  animation-name: popDown;
+}
+.popInner::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--caret) - 6px);
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--smh-line-strong);
+  background: var(--smh-surface-3);
+  transform: rotate(45deg);
+}
+.popover[data-place="below"] .popInner::before {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.popover[data-place="above"] .popInner::before {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.popHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.popWhen {
+  color: var(--smh-subtle);
+  font-family: var(--demo-mono);
+  font-size: 11px;
+}
+.popTitle {
+  margin-top: 8px;
+  color: var(--smh-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.popAccounts {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--smh-line);
+  list-style: none;
+}
+.popAccounts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+.popAccounts li svg {
+  flex: none;
+}
+.popAccount {
+  overflow: hidden;
+  color: var(--smh-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.popNetwork {
+  color: var(--smh-subtle);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.popMark {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--tone);
+}
+.popStatus {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--tone);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.popStatus svg {
+  flex: none;
+  margin-top: 2px;
+}
+.popHint {
+  margin-top: 6px;
+  color: var(--smh-subtle);
+  font-size: 11px;
+}
+
+/* ---- Toasts ------------------------------------------------------------------------------ */
+
+.toasts {
+  position: absolute;
+  right: 14px;
+  bottom: 52px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(340px, calc(100% - 28px));
+  pointer-events: none;
+}
+.toast {
+  --tone: var(--smh-accent);
+  max-width: 100%;
+  animation: toastOut 450ms var(--smh-ease) 3000ms forwards;
+}
+.toast[data-tone="good"] {
+  --tone: var(--smh-good);
+}
+.toast[data-tone="warn"] {
+  --tone: var(--smh-warn);
+}
+.toastInner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px 9px 11px;
+  border: 1px solid var(--smh-line-strong);
+  border-radius: 10px;
+  background: rgba(35, 42, 53, 0.97);
+  box-shadow:
+    inset 2px 0 0 var(--tone),
+    0 18px 36px -14px rgba(0, 0, 0, 0.9);
+  color: var(--smh-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+  animation: toastIn 320ms var(--smh-ease) both;
+}
+.toastIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--tone);
+}
+.toastIcons {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  margin-left: 2px;
+}
+.toastIcons svg {
+  display: block;
+}
+
+/* ---- Entrance ---------------------------------------------------------------------------- */
+
+.root[data-phase="idle"] .day,
+.root[data-phase="idle"] .grid .chip {
+  opacity: 0;
+}
+.root[data-entering] .day {
+  animation: cellIn 420ms var(--smh-ease) both;
+  animation-delay: calc(var(--d) * 16ms);
+}
+.root[data-entering] .grid .chip {
+  animation: chipIn 460ms var(--smh-ease) both;
+  animation-delay: calc(300ms + var(--i) * 50ms);
+}
+.root[data-entering] .day[data-today]::before {
+  animation: ringPing 700ms var(--smh-ease) 420ms both;
+}
+.root[data-entering] .avatar {
+  animation: avatarIn 420ms var(--smh-ease) both;
+}
+.root[data-entering] .avatar:nth-child(2) {
+  animation-delay: 70ms;
+}
+.root[data-entering] .avatar:nth-child(3) {
+  animation-delay: 140ms;
+}
+.root[data-entering] .avatar:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+/* ---- Keyframes --------------------------------------------------------------------------- */
+
+@keyframes cellIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes chipIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes avatarIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ringPing {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+@keyframes ringPulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  45% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+@keyframes ringBurst {
+  0% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+@keyframes iconPop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ghostIn {
+  from {
+    transform: none;
+  }
+  to {
+    transform: rotate(-2.5deg) scale(1.04);
+  }
+}
+@keyframes tagIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bump {
+  0% {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes popUp {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes popDown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes toastOut {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---- Reduced motion: final states, no movement; toasts still come and go, as fades. ----- */
+
+@media (prefers-reduced-motion: reduce) {
+  .root[data-phase="idle"] .day,
+  .root[data-phase="idle"] .grid .chip {
+    opacity: 1;
+  }
+  .root[data-entering] .day,
+  .root[data-entering] .grid .chip,
+  .root[data-entering] .day[data-today]::before,
+  .root[data-entering] .avatar,
+  .root .chip[data-fresh],
+  .chip[data-live]::after,
+  .chip[data-live="done"] .status svg,
+  .spin,
+  .dropTag,
+  .count {
+    animation: none;
+  }
+  .root .chip,
+  .chip::before,
+  .add,
+  .day::after,
+  .replay svg {
+    transition: none;
+  }
+  .chip:hover,
+  .chip:focus-visible,
+  .chip[data-open],
+  .root .chip[data-lifted="held"],
+  .replay:hover svg,
+  .add {
+    transform: none;
+  }
+  .root .ghostChip {
+    transform: none;
+    animation: none;
+  }
+  .popInner,
+  .popover[data-place="below"] .popInner,
+  .toastInner {
+    animation-name: fadeIn;
+  }
+  .toast {
+    animation-name: fadeOut;
+  }
+}

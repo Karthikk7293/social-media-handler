@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Check, CircleAlert, Plug } from "lucide-react";
-import { DemoBadge } from "@/components/ui/demo-badge";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import { platformOfAccountId } from "@/lib/posts/targets";
@@ -61,46 +60,28 @@ function AccountToggle({
 }
 
 /**
- * Account toggles grouped by platform. In a live workspace a platform
- * without a connected account shows a link to connect one; in the demo
- * workspace the demo accounts are selectable (posting is simulated).
+ * Account toggles grouped by platform. A platform without a connected
+ * account shows a link to connect one.
  */
 export function AccountPicker({
   platforms,
   selected,
   onChange,
-  demo,
-  visitor,
 }: {
   platforms: ComposerPlatform[];
   selected: AccountId[];
   onChange: (next: AccountId[]) => void;
-  demo: boolean;
-  /** A visitor trying the demo of a live app (sign in, rather than add keys). */
-  visitor: boolean;
 }) {
   const known = new Set(platforms.flatMap((p) => p.accounts.map((a) => a.id)));
   const toggle = (id: AccountId) => onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
 
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-        Post to
-        {demo ? (
-          visitor ? (
-            <DemoBadge href="/login" reason="Sample accounts. Posting is simulated. Sign in to connect your own accounts." />
-          ) : (
-            <DemoBadge
-              href="/setup#auth"
-              reason="Demo accounts. Posting is simulated until sign-in, MongoDB and the encryption key are added and accounts are connected."
-            />
-          )
-        ) : null}
-      </legend>
+      <legend className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">Post to</legend>
       {platforms.map((p) => {
         const info = PLATFORM_INFO[p.platform];
         const orphans = selected.filter((id) => !known.has(id) && platformOfAccountId(id) === p.platform);
-        const canPick = demo || p.livePublishing;
+        const canPick = p.livePublishing;
         const count = p.accounts.filter((a) => selected.includes(a.id)).length + orphans.length;
         return (
           <div key={p.platform} className="flex flex-col gap-2 sm:flex-row sm:items-start">

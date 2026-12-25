@@ -21,13 +21,6 @@ export interface ComposerPlatform {
 }
 
 export interface ComposerWorkspace {
-  /** Nothing is saved (demo workspace). */
-  demo: boolean;
-  /**
-   * A signed-out visitor trying the demo of a live app: the copy invites
-   * them to sign in, instead of telling them to add keys.
-   */
-  visitor: boolean;
   /** Uploads go to Cloudinary (live workspace with Cloudinary keys). */
   uploads: boolean;
   /** QStash is set up: scheduled posts go out at the exact minute. */

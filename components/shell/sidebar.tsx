@@ -4,8 +4,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, LogIn, LogOut, Menu, X } from "lucide-react";
-import { leaveDemoAction, signOutAction } from "@/app/actions/auth";
+import { LoaderCircle, LogOut, Menu, X } from "lucide-react";
+import { signOutAction } from "@/app/actions/auth";
 import { AddAccountButton } from "@/components/accounts/add-account-dialog";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
@@ -104,33 +104,16 @@ function Footer({ viewer }: { viewer: ShellViewer }) {
     );
   }
 
-  if (viewer.reason === "visitor") {
-    return (
-      <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-        <div className="flex items-center gap-2 px-3 text-xs text-ink-2">
-          <span aria-hidden className="size-2 rounded-full bg-warn" />
-          You&apos;re viewing the demo
-        </div>
-        <div className="flex gap-2 px-3">
-          <Link href="/login" className={footerButton}>
-            <LogIn className="size-3.5" aria-hidden />
-            Sign in
-          </Link>
-          <form action={leaveDemoAction} className="flex flex-1">
-            <button type="submit" className={footerButton}>
-              Leave demo
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
       <div className="flex items-center gap-2 px-3 text-xs text-ink-2">
         <span aria-hidden className="size-2 rounded-full bg-warn" />
-        Demo workspace
+        Not live yet
+      </div>
+      <div className="flex gap-2 px-3">
+        <Link href="/demo" className={footerButton}>
+          Interactive demo
+        </Link>
       </div>
     </div>
   );

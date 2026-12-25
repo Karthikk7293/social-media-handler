@@ -19,12 +19,12 @@ export function BuiltRight({ repoUrl }: { repoUrl: string }) {
     {
       icon: KeyRound,
       title: "Google sign-in",
-      body: "No new password to manage. Only the email addresses you allow can open the workspace.",
+      body: "No new password to manage. Sign up with your Google account, and your first sign-in creates your workspace.",
     },
     {
       icon: Database,
-      title: "Your data stays in your database",
-      body: "Posts, analytics and tokens are saved in the MongoDB database you connect, not in a shared one.",
+      title: "A private workspace for everyone",
+      body: "Your accounts, posts, analytics and inbox stay in your own workspace. Every request is checked against it, so nobody else who signs in can see them.",
     },
     {
       icon: CodeXml,
@@ -34,8 +34,8 @@ export function BuiltRight({ repoUrl }: { repoUrl: string }) {
     },
     {
       icon: BadgeCheck,
-      title: "No app review for your own accounts",
-      body: "For Instagram and Facebook accounts you own, Meta's development mode is enough. There is no review to wait for.",
+      title: "No app review for your own copy",
+      body: "Run your own copy, and Meta's development mode is enough for the Instagram and Facebook accounts you own. There is no review to wait for.",
     },
   ];
 

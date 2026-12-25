@@ -18,7 +18,6 @@ export function cookieNames(production = process.env.NODE_ENV === "production") 
   return {
     session: `${prefix}smh_session`,
     oauth: `${prefix}smh_oauth`,
-    demo: `${prefix}smh_demo`,
   };
 }
 

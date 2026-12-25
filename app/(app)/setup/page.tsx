@@ -128,7 +128,7 @@ export default async function SetupPage() {
         "Turns the app on. People sign in with Google, each gets a private workspace saved in MongoDB, and platform tokens are encrypted before they're stored. Until all of this is set, the whole app is an open demo.",
       cost: "Free: Google sign-in and a MongoDB Atlas M0 cluster",
       env: REQUIRED_ENV.auth,
-      optionalEnv: ["ALLOWED_EMAILS", "MONGODB_DB"],
+      optionalEnv: ["MONGODB_DB"],
       status: !live && (weakSecret || encryptionInvalid) ? "incomplete" : stepOne.status,
       statusNote: stepOne.note,
       steps: [
@@ -148,9 +148,8 @@ export default async function SetupPage() {
           ) : null}
         </>,
         <>
-          Set <Code>ADMIN_EMAILS</Code> to your own Google address, e.g. <Code>you@yourdomain.com</Code>. Admins can sign in and see this
-          page and the sign-up list. Sign-in is invite-only: to let other people in, list their addresses in{" "}
-          <Code>ALLOWED_EMAILS</Code> (optional, comma-separated). Everyone who signs in gets their own private workspace.
+          Set <Code>ADMIN_EMAILS</Code> to your own Google address, e.g. <Code>you@yourdomain.com</Code>. Admins can open this page. Sign-up is
+          open: anyone who signs in with Google gets their own private workspace, and signed-out visitors see the interactive demo.
         </>,
         <>
           Create a free M0 cluster in MongoDB Atlas and a database user. Under Network Access allow <Code>0.0.0.0/0</Code> (Vercel
@@ -316,7 +315,7 @@ export default async function SetupPage() {
         <dl className="grid gap-4 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-ink-2">App</dt>
-            <dd className="mt-0.5 font-semibold">{live ? "Live: invite-only sign-in, a private workspace each" : "Demo: nothing is saved"}</dd>
+            <dd className="mt-0.5 font-semibold">{live ? "Live: open sign-up, a private workspace each" : "Not live: visitors see the interactive demo"}</dd>
           </div>
           <div>
             <dt className="text-ink-2">Public URL</dt>

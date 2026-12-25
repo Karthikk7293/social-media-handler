@@ -16,22 +16,14 @@ const linkClass = "font-medium underline underline-offset-2";
 const ERRORS: Record<string, React.ReactNode> = {
   denied: "Sign-in was cancelled at Google.",
   state: "That sign-in link expired or was opened in another browser. Please try again.",
-  not_allowed: (
-    <>
-      Sign-in is invite-only for now, and this Google account isn&apos;t on the list.{" "}
-      <Link href="/signup" className={linkClass}>
-        Get early access
-      </Link>{" "}
-      and we&apos;ll email you when it opens.
-    </>
-  ),
   unverified: "This Google account's email address isn't verified.",
   failed: "Google sign-in didn't complete. Please try again.",
 };
 
 /**
- * Sign in with Google (invite-only), or try the demo. While the app isn't
- * configured, there's nothing to sign in to: everyone gets the open demo.
+ * Sign in with Google (sign-up is open: a first sign-in creates the person's
+ * workspace), or see the interactive demo. While the app isn't configured
+ * there's nothing to sign in to, so it points to the demo and Setup.
  */
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
@@ -74,21 +66,19 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <GoogleMark />
             Continue with Google
           </a>
-          <p className="mt-3 text-xs text-ink-3">Sign-in is invite-only for now.</p>
-          {/* A plain link, not <Link>: /demo sets a cookie, so it must only run when clicked, never on prefetch. */}
-          <a href="/demo" className={buttonClass("ghost", "md", "mt-4 h-11 w-full")}>
-            Try the demo
+          <p className="mt-3 text-xs text-ink-3">New to Social Media Handler? The same button creates your free workspace.</p>
+          <Link href="/demo" className={buttonClass("ghost", "md", "mt-4 h-11 w-full")}>
+            See the interactive demo
             <ArrowRight className="size-4" aria-hidden />
-          </a>
+          </Link>
         </>
       ) : (
         <>
           <p className="mt-2 text-ink-2">
-            Sign-in isn&apos;t set up yet, so this is an open demo workspace with sample data. Nothing you do in it is saved or
-            posted.
+            Sign-in isn&apos;t set up yet, so the app isn&apos;t open. Until then, the interactive demo shows how it works.
           </p>
-          <Link href="/dashboard" className={buttonClass("primary", "md", "mt-6 h-11 w-full")}>
-            Open the demo
+          <Link href="/demo" className={buttonClass("primary", "md", "mt-6 h-11 w-full")}>
+            Open the interactive demo
             <ArrowRight className="size-4" aria-hidden />
           </Link>
           <Link href="/setup" className={buttonClass("secondary", "md", "mt-2 h-11 w-full")}>
@@ -112,8 +102,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
       <p className="mt-10 border-t border-line pt-6 text-sm text-ink-2">
         New here?{" "}
-        <Link href="/signup" className="font-medium text-accent-text underline-offset-2 hover:underline">
-          Get early access
+        <Link
+          href={next === "/dashboard" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}
+          className="font-medium text-accent-text underline-offset-2 hover:underline"
+        >
+          Create a free account
         </Link>
       </p>
     </div>

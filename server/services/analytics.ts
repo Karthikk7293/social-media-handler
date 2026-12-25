@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { can } from "../auth/access";
-import { requireViewer, scopeOf } from "../auth/viewer";
+import { requireUser, scopeOf } from "../auth/viewer";
 import { scopedId, type WorkspaceScope } from "../db/scope";
 import { hasAccountMetrics, readAccountMetrics } from "../repositories/metrics";
 import { getWorkspaceMode } from "./workspace-mode";
@@ -30,13 +30,11 @@ import { syncAccountMetrics, syncErrorMessage } from "./analytics-sync";
  * The analytics data access layer. Every number the dashboard, analytics and
  * reports pages (and the CSV export) show comes from here.
  *
- * Each public function checks who is asking itself (requireViewer), so a page
- * that forgets to can't leak data:
- * - a demo viewer (the app isn't set up, or a visitor trying the demo) gets
- *   sample numbers and never touches the database;
- * - a signed-in user gets their own workspace: stored rows from
- *   `metrics_daily` for accounts on platforms whose mode says liveData, demo
- *   numbers for the rest.
+ * Each public function checks who is asking itself (requireUser), so a page
+ * that forgets to can't leak data. Only a signed-in user gets here (everyone
+ * else sees the interactive demo at /demo), and only their own workspace:
+ * stored rows from `metrics_daily` for accounts on platforms whose mode says
+ * liveData, demo numbers for the rest.
  * Results carry each platform's source so the UI can badge what is demo.
  *
  * The unit is the account (several per platform are allowed). Platform
@@ -116,26 +114,26 @@ export interface TopPostsResult {
 /* ---------- Who is asking ---------- */
 
 interface Context {
-  /** The signed-in user's own workspace; null for a demo viewer (sample data only). */
-  scope: WorkspaceScope | null;
+  /** The signed-in user's own workspace. */
+  scope: WorkspaceScope;
   mode: WorkspaceMode;
   /** May open the Setup page (where Demo badges about keys point). */
   canSetup: boolean;
 }
 
 async function context(): Promise<Context> {
-  const viewer = await requireViewer();
+  const viewer = await requireUser();
   const mode = await getWorkspaceMode();
   return {
-    scope: viewer.kind === "user" ? scopeOf(viewer) : null,
+    scope: scopeOf(viewer),
     mode,
     canSetup: can(viewer, "setup:view"),
   };
 }
 
-/** Real numbers only for a signed-in user, on a platform whose mode says liveData. */
+/** Real numbers only on a platform whose mode says liveData. */
 function isLive(ctx: Context, platform: Platform): boolean {
-  return ctx.scope !== null && ctx.mode.platforms[platform].liveData;
+  return ctx.mode.platforms[platform].liveData;
 }
 
 function sourceInfo(ctx: Context, platform: Platform): SourceInfo {
@@ -223,7 +221,7 @@ async function loadAccountSeries(ctx: Context, account: AccountRef, current: Per
   const live = isLive(ctx, account.platform);
   let rows: DailyMetric[] = [];
   let error: string | null = null;
-  if (!live || !ctx.scope) {
+  if (!live) {
     rows = demoSeries(account, previous.since, current.until);
   } else {
     const scope = ctx.scope;
@@ -362,7 +360,7 @@ export const getTopPosts = cache(
     const demoAccounts: AccountId[] = [];
     const lists = await Promise.all(
       accounts.map(async (account) => {
-        if (!isLive(ctx, account.platform) || !ctx.scope) {
+        if (!isLive(ctx, account.platform)) {
           demoAccounts.push(account.id);
           return demoTopPosts(account, TOP_POSTS_LIMIT);
         }

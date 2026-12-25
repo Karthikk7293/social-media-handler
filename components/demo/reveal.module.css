@@ -1,0 +1,20 @@
+/*
+ * Scroll reveal for /demo (reveal-on-scroll.tsx): elements marked data-reveal inside the scope
+ * rise in as they scroll into view. The hidden start state only applies once the script has
+ * marked the scope ready, so without JavaScript, or with reduced motion, everything simply shows.
+ */
+.scope[data-reveal-ready] [data-reveal] {
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.scope[data-reveal-ready] [data-reveal]:not([data-revealed]) {
+  opacity: 0;
+  transform: translateY(28px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .scope[data-reveal-ready] [data-reveal] {
+    transition: none;
+  }
+}

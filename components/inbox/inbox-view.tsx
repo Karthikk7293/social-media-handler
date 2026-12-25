@@ -72,7 +72,6 @@ export function InboxView({
   initialPlatform,
   initialAccountId,
   initialItemId,
-  signInHref = null,
 }: {
   items: InboxItem[];
   statuses: InboxPlatformStatus[];
@@ -80,8 +79,6 @@ export function InboxView({
   initialPlatform: Platform | null;
   initialAccountId: AccountId | null;
   initialItemId: string | null;
-  /** Set for a visitor trying the demo: prompts to connect an account ask them to sign in instead. */
-  signInHref?: string | null;
 }) {
   const [filter, setFilter] = useState<InboxFilter>(() => {
     const known = statuses.some((s) => s.accounts.some((a) => a.id === initialAccountId));
@@ -398,15 +395,9 @@ export function InboxView({
                 title="Your inbox is empty"
                 description="New comments, direct messages and mentions from your connected accounts show up here."
                 action={
-                  signInHref ? (
-                    <ButtonLink href={signInHref} variant="secondary" size="sm">
-                      Sign in to see your own inbox
-                    </ButtonLink>
-                  ) : (
-                    <ButtonLink href="/accounts?connect=1" variant="secondary" size="sm">
-                      Add an account
-                    </ButtonLink>
-                  )
+                  <ButtonLink href="/accounts?connect=1" variant="secondary" size="sm">
+                    Add an account
+                  </ButtonLink>
                 }
               />
             ) : visible.length === 0 ? (

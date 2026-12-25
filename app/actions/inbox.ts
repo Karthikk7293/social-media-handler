@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { authorize, ForbiddenError, UnauthorizedError, type Authorized, type DemoViewer, type Permission } from "@/server/auth/viewer";
+import { authorize, ForbiddenError, UnauthorizedError, type Authorized, type Permission } from "@/server/auth/viewer";
 import {
   ACCOUNT_ID_PATTERN,
   INBOX_ID_PATTERN,
@@ -27,8 +27,9 @@ import type { AccountId, ActionResult, InboxKind, InboxReply } from "@/lib/types
 /**
  * Inbox mutations. Each one is a public endpoint: it checks who is calling
  * (authorize), validates its input, and only then acts, inside the caller's
- * own workspace. Demo viewers get `{ ok: true, demo: true }` and nothing is
- * saved or sent. Nothing returned carries tokens or raw platform payloads.
+ * own workspace. Sample (demo) items of platforms that aren't live come back
+ * as `{ ok: true, demo: true }`: nothing is saved or sent for them. Nothing
+ * returned carries tokens or raw platform payloads.
  */
 
 /** Ids are `${platform}:${externalId}`, at most ~210 characters; checked for length before the pattern. */
@@ -74,13 +75,6 @@ function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Something in that request isn't valid.";
 }
 
-/** Why nothing was saved or sent, for a demo viewer. */
-function demoNote(viewer: DemoViewer): string {
-  return viewer.reason === "visitor"
-    ? "This is the demo, so nothing is saved or sent. Sign in to use your own accounts."
-    : "This is the demo workspace, so nothing is saved or sent. Add your keys on the Setup page to go live.";
-}
-
 /** authorize(), with "not signed in" and "not allowed" turned into an error the UI can show. */
 async function checkAuth(permission: Permission): Promise<Authorized | { error: string }> {
   try {
@@ -98,7 +92,6 @@ export async function markReadAction(ids: string[], read: boolean): Promise<Acti
 
   const parsed = markReadInput.safeParse({ ids, read });
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
-  if (auth.demo) return { ok: true, demo: true, message: demoNote(auth.viewer) };
 
   try {
     const { saved } = await setReadState(auth.scope, parsed.data.ids, parsed.data.read);
@@ -132,10 +125,6 @@ export async function replyAction(input: ReplyActionInput): Promise<ActionResult
   const platform = parseInboxId(parsed.data.itemId)!.platform;
   const name = PLATFORM_INFO[platform].name;
 
-  if (auth.demo) {
-    return { ok: true, demo: true, message: `Demo: the reply wasn't sent to ${name}. ${demoNote(auth.viewer)}` };
-  }
-
   try {
     // Checks the account is one of this workspace's live accounts (or a demo
     // account for a platform that isn't live, where nothing is sent).
@@ -163,7 +152,7 @@ export async function replyAction(input: ReplyActionInput): Promise<ActionResult
 export async function refreshInboxAction(): Promise<ActionResult> {
   const auth = await checkAuth("workspace:read");
   if ("error" in auth) return { ok: false, error: auth.error };
-  if (!auth.demo) refreshInbox(auth.scope);
+  refreshInbox(auth.scope);
   revalidatePath("/inbox");
-  return { ok: true, demo: auth.demo };
+  return { ok: true, demo: false };
 }

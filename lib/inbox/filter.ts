@@ -62,31 +62,24 @@ export function mayReplyFrom(itemId: string, accountId: string, accountIds: read
 
 /* ---------- Where a Demo badge or an error links to ---------- */
 
-/** Sign-in for a visitor trying the demo, back to the inbox afterwards. */
-export const SIGN_IN_TO_INBOX = "/login?next=%2Finbox";
+export type InboxFixHref = "/accounts" | "/setup";
 
-export type InboxFixHref = "/accounts" | "/setup" | typeof SIGN_IN_TO_INBOX;
-
-/** Who is looking, as far as links go. */
-export type InboxLinkViewer = { kind: "user"; admin: boolean } | { kind: "demo"; reason: "setup" | "visitor" };
+/** Who is looking (always a signed-in user), as far as links go. */
+export type InboxLinkViewer = { admin: boolean };
 
 /**
- * Where to go to make a platform live:
- * - a visitor trying the demo: sign in (their own inbox is behind it);
- * - the app isn't set up yet: the Setup page;
- * - a signed-in user: Accounts, except that missing app keys are fixed on
- *   Setup, which only admins can open (members go to Accounts, which says
- *   what's available).
+ * Where to go to make a platform live: Accounts, except that missing app
+ * keys are fixed on Setup, which only admins can open (members go to
+ * Accounts, which says what's available).
  */
 export function inboxFixHref(state: PlatformState, viewer: InboxLinkViewer): InboxFixHref {
-  if (viewer.kind === "demo") return viewer.reason === "visitor" ? SIGN_IN_TO_INBOX : "/setup";
   return state === "needs-app-keys" && viewer.admin ? "/setup" : "/accounts";
 }
 
 /**
  * One link for the header's Demo badge: the shared one when every demo
- * platform agrees, otherwise the one that isn't Accounts (signing in or
- * Setup unblocks more than connecting one account does).
+ * platform agrees, otherwise Setup (it unblocks more than connecting one
+ * account does).
  */
 export function summaryFixHref(statuses: readonly Pick<InboxPlatformStatus, "live" | "fixHref">[]): InboxFixHref {
   const hrefs = [...new Set(statuses.filter((s) => !s.live).map((s) => s.fixHref))];
