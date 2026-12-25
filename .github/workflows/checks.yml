@@ -1,0 +1,127 @@
+name: Checks
+# Every pushed commit, on any branch. A pull request shows its head commit's checks, so there is
+# no separate pull_request run (it would run everything twice). Each job below is one item of the
+# pre-deploy checklist; "All checks passed" is the single check to require before merging to main
+# (which is what Vercel deploys to production).
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to the same branch replaces a run still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+jobs:
+  secrets:
+    name: No secrets committed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/check-secrets.mjs
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Writes the route types (.next/types) that tsc checks pages against.
+      - run: npx next typegen
+      - run: npm run typecheck
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  payments:
+    name: Payments and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Razorpay signatures, webhook handling, billing state, access rules, CSP and tokens, run on
+      # their own so a payment regression is visible by name on the pull request.
+      - run: npm run test:payments
+      - run: node scripts/check-payments.mjs
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Runtime dependencies only; fails on high or critical advisories.
+      - run: npm audit --omit=dev --audit-level=high
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # No keys here, so this builds the demo-mode site, the same way Vercel does before keys are set.
+      - run: npm run build
+
+  all:
+    name: All checks passed
+    if: always()
+    needs: [secrets, typecheck, lint, test, payments, audit, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every check above passed
+        run: |
+          echo '${{ toJSON(needs) }}' | node -e '
+            const needs = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const failed = Object.entries(needs).filter(([, j]) => j.result !== "success");
+            for (const [name, j] of failed) console.log(`::error::${name}: ${j.result}`);
+            process.exit(failed.length ? 1 : 0);
+          '
