@@ -1,10 +1,10 @@
 import { Receiver } from "@upstash/qstash";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { config, flags } from "@/lib/env";
-import { publishPost } from "@/lib/posts/publish";
-import { publishEndpoint, schedulePublish } from "@/lib/posts/scheduler";
-import { getPostDoc, setQstashMessageId } from "@/lib/posts/store";
+import { config, flags } from "@/server/env";
+import { publishPost } from "@/server/services/publishing";
+import { publishEndpoint, schedulePublish } from "@/server/services/scheduler";
+import { getPostDoc, setQstashMessageId } from "@/server/repositories/posts";
 
 export const maxDuration = 300;
 

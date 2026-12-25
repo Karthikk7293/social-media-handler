@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEMO_ACCOUNT_LIST } from "../lib/demo/workspace.ts";
-import { demoInboxItems, demoInboxItemsFor } from "../lib/inbox/demo.ts";
+import { DEMO_ACCOUNT_LIST } from "../server/demo/workspace.ts";
+import { demoInboxItems, demoInboxItemsFor } from "../server/demo/inbox.ts";
 import {
   ACCOUNT_ID_PATTERN,
   DEFAULT_FILTER,

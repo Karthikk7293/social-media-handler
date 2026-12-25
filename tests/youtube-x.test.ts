@@ -31,7 +31,7 @@ import {
   youtubeTitle,
   youtubeVideosToTopPosts,
   type XTweet,
-} from "../lib/platforms/google-x-mapping.ts";
+} from "../server/platforms/google-x-mapping.ts";
 
 /* ---------------------------------------------------------------- tokens */
 

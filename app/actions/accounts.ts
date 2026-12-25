@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { disconnectAccount, listConnectedAccounts, platformOf } from "@/lib/accounts";
-import { syncAccountMetrics } from "@/lib/analytics/sync";
-import { UnauthorizedError, authorize } from "@/lib/auth/session";
-import { config, flags } from "@/lib/env";
-import { safeErrorText } from "@/lib/platforms/google-x-mapping";
+import { disconnectAccount, listConnectedAccounts, platformOf } from "@/server/repositories/accounts";
+import { syncAccountMetrics } from "@/server/services/analytics-sync";
+import { UnauthorizedError, authorize } from "@/server/auth/session";
+import { config, flags } from "@/server/env";
+import { safeErrorText } from "@/server/platforms/google-x-mapping";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import type { AccountId, ActionResult, ConnectedAccountView } from "@/lib/types";
 

@@ -7,11 +7,11 @@ import { Card } from "@/components/ui/card";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
-import { getWorkspaceMode } from "@/lib/mode";
+import { requireUser } from "@/server/auth/session";
+import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { PLATFORMS } from "@/lib/platforms/meta";
 import { parseDayParam } from "@/lib/posts/calendar";
-import { loadPost } from "@/lib/posts/source";
+import { loadPost } from "@/server/services/posts";
 import type { PostStatus } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Compose" };

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { completeGoogleSignIn } from "@/lib/auth/google";
-import { finishOAuth, safeReturnTo } from "@/lib/auth/oauth-state";
-import { startSession } from "@/lib/auth/session";
-import { flags } from "@/lib/env";
+import { completeGoogleSignIn } from "@/server/auth/google";
+import { finishOAuth, safeReturnTo } from "@/server/auth/oauth-state";
+import { startSession } from "@/server/auth/session";
+import { flags } from "@/server/env";
 
 /** Finishes Google sign-in: checks state, verifies the ID token, checks the allow-list, starts a session. */
 export async function GET(request: NextRequest) {

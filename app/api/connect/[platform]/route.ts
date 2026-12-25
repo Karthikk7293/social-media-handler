@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
-import { listConnectedAccounts } from "@/lib/accounts";
-import { beginOAuth } from "@/lib/auth/oauth-state";
-import { UnauthorizedError, authorize } from "@/lib/auth/session";
-import { appUrl, flags } from "@/lib/env";
-import { safeErrorText } from "@/lib/platforms/google-x-mapping";
+import { listConnectedAccounts } from "@/server/repositories/accounts";
+import { beginOAuth } from "@/server/auth/oauth-state";
+import { UnauthorizedError, authorize } from "@/server/auth/session";
+import { appUrl, flags } from "@/server/env";
+import { safeErrorText } from "@/server/platforms/google-x-mapping";
 import { isPlatform } from "@/lib/platforms/meta";
-import { getAdapter } from "@/lib/platforms/registry";
+import { getAdapter } from "@/server/platforms/registry";
 
 /**
  * Starts connecting a platform account: checks the session, the workspace and

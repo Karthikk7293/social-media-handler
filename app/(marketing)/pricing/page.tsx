@@ -7,7 +7,7 @@ import { ComparisonTable } from "@/components/marketing/pricing/comparison-table
 import { PRICING_FAQ } from "@/components/marketing/pricing/pricing-faq";
 import { PricingPlans } from "@/components/marketing/pricing/pricing-plans";
 import { pricingJsonLd, serializeJsonLd } from "@/components/marketing/pricing/structured-data";
-import { appUrl } from "@/lib/env";
+import { appUrl } from "@/server/env";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO } from "@/lib/site";
 import "../landing.css";
 

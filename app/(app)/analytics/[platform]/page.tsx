@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CircleAlert, RefreshCw } from "lucide-react";
 import { comparisonLabel, pointsFor } from "@/lib/analytics/aggregate";
-import { getPlatformAnalytics, getTopPosts } from "@/lib/analytics/service";
+import { getPlatformAnalytics, getTopPosts } from "@/server/services/analytics";
 import { formatCompact, formatNumber, formatPercent, formatRelative } from "@/lib/format";
 import { isPlatform, PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";

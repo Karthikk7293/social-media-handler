@@ -5,7 +5,7 @@ import { demoSummary } from "@/components/inbox/model";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { ACCOUNT_ID_PATTERN, INBOX_ID_PATTERN } from "@/lib/inbox/filter";
-import { getInbox } from "@/lib/inbox/service";
+import { getInbox } from "@/server/services/inbox";
 import { isPlatform } from "@/lib/platforms/meta";
 
 export const metadata: Metadata = { title: "Inbox" };

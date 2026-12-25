@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { after, type NextRequest } from "next/server";
-import { saveConnectedAccount } from "@/lib/accounts";
-import { syncAccountMetrics } from "@/lib/analytics/sync";
-import { finishOAuth } from "@/lib/auth/oauth-state";
-import { UnauthorizedError, authorize } from "@/lib/auth/session";
-import { appUrl, config, flags } from "@/lib/env";
-import { safeErrorText } from "@/lib/platforms/google-x-mapping";
+import { saveConnectedAccount } from "@/server/repositories/accounts";
+import { syncAccountMetrics } from "@/server/services/analytics-sync";
+import { finishOAuth } from "@/server/auth/oauth-state";
+import { UnauthorizedError, authorize } from "@/server/auth/session";
+import { appUrl, config, flags } from "@/server/env";
+import { safeErrorText } from "@/server/platforms/google-x-mapping";
 import { PLATFORM_INFO, isPlatform } from "@/lib/platforms/meta";
-import { getAdapter } from "@/lib/platforms/registry";
+import { getAdapter } from "@/server/platforms/registry";
 import type { AccountId } from "@/lib/types";
 
 /**

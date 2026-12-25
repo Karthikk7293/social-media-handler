@@ -16,8 +16,8 @@ import {
   toDayPoints,
   type DayPoint,
 } from "../lib/analytics/aggregate.ts";
-import { DEMO_HISTORY_DAYS, demoDailyMetrics, demoSeries, demoTopPosts, demoWindow } from "../lib/analytics/demo.ts";
-import { DEMO_ACCOUNT_LIST, DEMO_ACCOUNTS } from "../lib/demo/workspace.ts";
+import { DEMO_HISTORY_DAYS, demoDailyMetrics, demoSeries, demoTopPosts, demoWindow } from "../server/demo/analytics.ts";
+import { DEMO_ACCOUNT_LIST, DEMO_ACCOUNTS } from "../server/demo/workspace.ts";
 import { addDays, daysBetween } from "../lib/range.ts";
 import type { DailyMetric, TopPost } from "../lib/types.ts";
 

@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { reportCsv, reportFilename } from "@/lib/analytics/aggregate";
-import { getReport } from "@/lib/analytics/service";
-import { authorize, UnauthorizedError } from "@/lib/auth/session";
+import { getReport } from "@/server/services/analytics";
+import { authorize, UnauthorizedError } from "@/server/auth/session";
 import type { RangeDays } from "@/lib/range";
 
 const Query = z.object({

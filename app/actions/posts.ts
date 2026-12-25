@@ -2,15 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { authorize, UnauthorizedError } from "@/lib/auth/session";
-import { flags } from "@/lib/env";
-import { isOwnMediaUrl, isOwnPublicId } from "@/lib/media/cloudinary";
-import { demoAccountById } from "@/lib/demo/workspace";
-import { getWorkspaceMode } from "@/lib/mode";
+import { authorize, UnauthorizedError } from "@/server/auth/session";
+import { flags } from "@/server/env";
+import { isOwnMediaUrl, isOwnPublicId } from "@/server/services/media";
+import { demoAccountById } from "@/server/demo/workspace";
+import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
-import { publishPost } from "@/lib/posts/publish";
+import { publishPost } from "@/server/services/publishing";
 import { POST_FORMATS, supportsFormat } from "@/lib/posts/formats";
-import { cancelPublish, schedulePublish } from "@/lib/posts/scheduler";
+import { cancelPublish, schedulePublish } from "@/server/services/scheduler";
 import {
   createPost,
   deletePostUnlessPublishing,
@@ -19,7 +19,7 @@ import {
   setQstashMessageId,
   updateEditablePost,
   type PostContent,
-} from "@/lib/posts/store";
+} from "@/server/repositories/posts";
 import { platformsOfAccounts } from "@/lib/posts/targets";
 import { MAX_MEDIA_ITEMS, MAX_TEXT_CHARS, validatePost, type ValidationIntent } from "@/lib/posts/validate";
 import type { AccountId, ActionResult, ConnectedAccountView, Platform, PlatformResult, PostStatus } from "@/lib/types";

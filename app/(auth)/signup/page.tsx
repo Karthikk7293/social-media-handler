@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { SignupForm } from "@/components/auth/signup-form";
-import { flags } from "@/lib/env";
+import { flags } from "@/server/env";
 import { planById } from "@/lib/pricing";
-import { waitlistEnabled } from "@/lib/waitlist";
+import { waitlistEnabled } from "@/server/services/waitlist";
 import { ACCOUNT_RANGES, DEFAULT_PLAN, HONEYPOT_FIELD } from "@/lib/waitlist-schema";
 
 export const metadata: Metadata = {

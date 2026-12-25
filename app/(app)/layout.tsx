@@ -4,9 +4,9 @@ import { connection } from "next/server";
 import { AddAccountProvider } from "@/components/accounts/add-account-dialog";
 import { Sidebar } from "@/components/shell/sidebar";
 import { getAddAccountOptions } from "@/lib/accounts-ui";
-import { requireUser } from "@/lib/auth/session";
-import { config } from "@/lib/env";
-import { getWorkspaceMode } from "@/lib/mode";
+import { requireUser } from "@/server/auth/session";
+import { config } from "@/server/env";
+import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { signOutAction } from "@/app/actions/auth";
 import "./app.css";
 

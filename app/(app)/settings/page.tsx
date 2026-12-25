@@ -5,8 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { PlatformIcon } from "@/components/ui/platform-icon";
-import { REQUIRED_ENV, appUrl, envPresence, flags } from "@/lib/env";
-import { getWorkspaceMode } from "@/lib/mode";
+import { REQUIRED_ENV, appUrl, envPresence, flags } from "@/server/env";
+import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import type { Platform } from "@/lib/types";
 

@@ -9,7 +9,7 @@ import { OG_IMAGE } from "@/components/marketing/landing/og";
 import { PostFormats } from "@/components/marketing/landing/post-formats";
 import { PricingTeaser } from "@/components/marketing/landing/pricing-teaser";
 import { ProductTour } from "@/components/marketing/landing/product-tour";
-import { appUrl, flags } from "@/lib/env";
+import { appUrl, flags } from "@/server/env";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO, SITE_TITLE } from "@/lib/site";
 import "./landing.css";
 

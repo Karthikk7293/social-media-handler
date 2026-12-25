@@ -5,11 +5,11 @@ import { PlatformSection } from "@/components/accounts/platform-section";
 import { SyncAllButton } from "@/components/accounts/sync-all-button";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
-import { REQUIRED_ENV, appUrl, config, envPresence } from "@/lib/env";
-import { getWorkspaceMode } from "@/lib/mode";
+import { requireUser } from "@/server/auth/session";
+import { REQUIRED_ENV, appUrl, config, envPresence } from "@/server/env";
+import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { PLATFORMS } from "@/lib/platforms/meta";
-import { getAdapter } from "@/lib/platforms/registry";
+import { getAdapter } from "@/server/platforms/registry";
 
 export const metadata: Metadata = { title: "Accounts" };
 

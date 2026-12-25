@@ -44,7 +44,7 @@ Node 20.9+ (Next.js 16). Deploys to Vercel as is; `vercel.json` registers the da
 ## How it's built
 
 - Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4, Recharts.
-- `lib/mode.ts` decides per request what is live and what is demo; pages, services and Demo badges all read it.
+- `server/services/workspace-mode.ts` decides per request what is live and what is demo; pages, services and Demo badges all read it.
 - `lib/platforms/*` holds one adapter per platform behind a single interface (OAuth, analytics, inbox, replies,
   publishing). `withAccount()` refreshes tokens before each call.
 - Platform tokens are encrypted with AES-256-GCM before they reach MongoDB. Sessions are signed, httpOnly cookies.

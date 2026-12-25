@@ -1,8 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { syncAllAccounts } from "@/lib/analytics/sync";
-import { config, flags } from "@/lib/env";
-import { publishDuePosts } from "@/lib/posts/publish";
+import { syncAllAccounts } from "@/server/services/analytics-sync";
+import { config, flags } from "@/server/env";
+import { publishDuePosts } from "@/server/services/publishing";
 
 export const maxDuration = 300;
 

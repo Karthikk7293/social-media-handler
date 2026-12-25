@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { ArrowRight, CircleAlert, Settings } from "lucide-react";
 import { GoogleMark } from "@/components/auth/google-mark";
 import { buttonClass } from "@/components/ui/button";
-import { getSessionUser } from "@/lib/auth/session";
-import { safeReturnTo } from "@/lib/auth/return-to";
-import { flags } from "@/lib/env";
+import { getSessionUser } from "@/server/auth/session";
+import { safeReturnTo } from "@/server/auth/return-to";
+import { flags } from "@/server/env";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false } };
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CircleAlert, CircleCheck, X } from "lucide-react";
-import { safeErrorText } from "@/lib/platforms/google-x-mapping";
+import { safeErrorText } from "@/server/platforms/google-x-mapping";
 import { PLATFORM_INFO, isPlatform } from "@/lib/platforms/meta";
 import type { Platform } from "@/lib/types";
 

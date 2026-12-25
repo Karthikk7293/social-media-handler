@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/auth/token";
+import { SESSION_COOKIE, verifySession } from "@/server/auth/token";
 
 /**
  * Optimistic auth gate for the app pages: when Google sign-in is configured,
  * a visitor without a valid session cookie is sent to /login before the page
  * renders. Pages, actions and route handlers still check the session
- * themselves (lib/auth/session.ts); this only saves a render.
+ * themselves (server/auth/session.ts); this only saves a render.
  */
 function authConfigured(): boolean {
   const e = process.env;

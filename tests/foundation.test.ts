@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { decryptWith, encryptWith, parseKey } from "../lib/crypto.ts";
+import { decryptWith, encryptWith, parseKey } from "../server/security/crypto.ts";
 import { formatCompact, formatDelta, formatPercent, percentChange } from "../lib/format.ts";
 import { addDays, daysBetween, parseRange, periodsFor } from "../lib/range.ts";
 import { countChars, isPlatform } from "../lib/platforms/meta.ts";
-import { safeReturnTo } from "../lib/auth/return-to.ts";
-import { signOAuthState, signSession, verifyOAuthState, verifySession } from "../lib/auth/token.ts";
-import { hashSeed, rngFor, seededRandom } from "../lib/demo/random.ts";
+import { safeReturnTo } from "../server/auth/return-to.ts";
+import { signOAuthState, signSession, verifyOAuthState, verifySession } from "../server/auth/token.ts";
+import { hashSeed, rngFor, seededRandom } from "../server/demo/random.ts";
 
 test("token encryption round-trips and rejects tampering", () => {
   const key = parseKey(randomBytes(32).toString("base64"));

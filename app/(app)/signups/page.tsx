@@ -7,10 +7,10 @@ import { buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
-import { flags } from "@/lib/env";
+import { requireUser } from "@/server/auth/session";
+import { flags } from "@/server/env";
 import { PLANS, planById } from "@/lib/pricing";
-import { listWaitlist, waitlistEnabled, type WaitlistOverview } from "@/lib/waitlist";
+import { listWaitlist, waitlistEnabled, type WaitlistOverview } from "@/server/services/waitlist";
 import { ACCOUNT_RANGES } from "@/lib/waitlist-schema";
 
 export const metadata: Metadata = { title: "Sign-ups" };

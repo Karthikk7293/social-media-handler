@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { authorize, UnauthorizedError } from "@/lib/auth/session";
+import { authorize, UnauthorizedError } from "@/server/auth/session";
 import {
   ACCOUNT_ID_PATTERN,
   INBOX_ID_PATTERN,
@@ -18,8 +18,8 @@ import {
   replyToItem,
   safeErrorMessage,
   setReadState,
-} from "@/lib/inbox/service";
-import { NotImplementedError, PlatformApiError } from "@/lib/platforms/adapter";
+} from "@/server/services/inbox";
+import { NotImplementedError, PlatformApiError } from "@/server/platforms/adapter";
 import { PLATFORM_INFO, countChars } from "@/lib/platforms/meta";
 import type { AccountId, ActionResult, InboxKind, InboxReply } from "@/lib/types";
 

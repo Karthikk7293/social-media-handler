@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/shell/logo";
-import { flags } from "@/lib/env";
+import { flags } from "@/server/env";
 import { FOOTER_GROUPS } from "@/lib/marketing";
 import { SITE_REPO } from "@/lib/site";
 

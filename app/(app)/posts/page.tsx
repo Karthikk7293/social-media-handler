@@ -8,9 +8,9 @@ import { Card } from "@/components/ui/card";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
-import { displayAccounts, getWorkspaceMode } from "@/lib/mode";
-import { loadPosts } from "@/lib/posts/source";
+import { requireUser } from "@/server/auth/session";
+import { displayAccounts, getWorkspaceMode } from "@/server/services/workspace-mode";
+import { loadPosts } from "@/server/services/posts";
 
 export const metadata: Metadata = { title: "Posts" };
 

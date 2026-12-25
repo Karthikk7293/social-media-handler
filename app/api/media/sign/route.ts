@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { authorize, UnauthorizedError } from "@/lib/auth/session";
-import { flags } from "@/lib/env";
-import { createSignedUpload } from "@/lib/media/cloudinary";
+import { authorize, UnauthorizedError } from "@/server/auth/session";
+import { flags } from "@/server/env";
+import { createSignedUpload } from "@/server/services/media";
 
 /**
  * Signs one browser-to-Cloudinary upload. Returns the public upload params

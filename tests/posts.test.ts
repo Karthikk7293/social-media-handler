@@ -13,12 +13,12 @@ import {
   shiftMonth,
   toLocalInputValue,
 } from "../lib/posts/calendar.ts";
-import { demoPost, demoPosts, isDemoMediaUrl } from "../lib/posts/demo.ts";
+import { demoPost, demoPosts, isDemoMediaUrl } from "../server/demo/posts.ts";
 import { pendingTargets, platformOfAccountId, platformsOfAccounts, postTargets } from "../lib/posts/targets.ts";
 import { effectiveText, postNotes, validatePost, type DraftInput, type ValidationIssue } from "../lib/posts/validate.ts";
 import { describeSeconds, formatMediaProblems, formatOf, formatsFor, specialFormats, supportsFormat } from "../lib/posts/formats.ts";
 import { checkMediaFile, mediaKindOf } from "../lib/media/limits.ts";
-import { DEMO_ACCOUNT_LIST, demoAccountById } from "../lib/demo/workspace.ts";
+import { DEMO_ACCOUNT_LIST, demoAccountById } from "../server/demo/workspace.ts";
 import type { MediaItem, Post } from "../lib/types.ts";
 
 const NOW = new Date("2026-03-10T12:00:00Z");

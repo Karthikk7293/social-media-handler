@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarDays, SquarePen } from "lucide-react";
 import { pointsFor, type PeriodSummary, type SourceInfo } from "@/lib/analytics/aggregate";
-import { getOverview, getTopPosts, type PlatformGroup } from "@/lib/analytics/service";
+import { getOverview, getTopPosts, type PlatformGroup } from "@/server/services/analytics";
 import { formatCompact, formatPercent } from "@/lib/format";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";
