@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Input, Select } from "@/components/ui/field";
+import { useMemo, useState } from "react";
+import { Input } from "@/components/ui/field";
+import { Select, type SelectOption } from "@/components/ui/select";
 import {
   DESIGNATION_OTHER_MAX,
   DESIGNATIONS,
@@ -12,6 +13,12 @@ import {
   type ProfileField,
 } from "@/lib/profile";
 import { AuthField, fieldAria } from "./auth-field";
+
+const DESIGNATION_OPTIONS: readonly SelectOption[] = DESIGNATIONS.map((d) => ({ value: d.id, label: d.label }));
+
+function countryOptions(countries: readonly Country[]): SelectOption[] {
+  return countries.map((c) => ({ value: c.code, label: c.name }));
+}
 
 export interface CountryLists {
   /** Every country, sorted by English name. Built on the server and passed in, so server and browser render the same names. */
@@ -44,6 +51,14 @@ export function ProfileFields({
   const regions = regionsFor(country);
   const regionDefault = regions ? (regions.find((r) => r === values.region) ?? "") : (values.region ?? "");
   const label = regionLabel(country || null);
+  const countryGroups = useMemo(
+    () => [
+      { label: "Suggested", options: countryOptions(lists.featured) },
+      { label: "All countries", options: countryOptions(lists.countries) },
+    ],
+    [lists],
+  );
+  const regionOptions = useMemo(() => regions?.map((r) => ({ value: r, label: r })) ?? [], [regions]);
 
   return (
     <>
@@ -53,28 +68,15 @@ export function ProfileFields({
             id="country"
             name="country"
             defaultValue={values.country ?? ""}
-            onChange={(e) => setCountry(e.target.value)}
+            onValueChange={setCountry}
+            options={countryGroups}
+            placeholder="Choose a country"
+            emptyLabel="None"
             autoComplete="country"
             disabled={disabled}
             className="h-11"
             {...fieldAria("country", errors.country)}
-          >
-            <option value="">Choose a country</option>
-            <optgroup label="Suggested">
-              {lists.featured.map((c) => (
-                <option key={`featured-${c.code}`} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="All countries">
-              {lists.countries.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </optgroup>
-          </Select>
+          />
         </AuthField>
 
         <AuthField id="region" label={label} optional error={errors.region}>
@@ -84,18 +86,14 @@ export function ProfileFields({
               id="region"
               name="region"
               defaultValue={regionDefault}
+              options={regionOptions}
+              placeholder="Choose one"
+              emptyLabel="None"
               autoComplete="address-level1"
               disabled={disabled}
               className="h-11"
               {...fieldAria("region", errors.region)}
-            >
-              <option value="">Choose one</option>
-              {regions.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </Select>
+            />
           ) : (
             <Input
               key="text"
@@ -117,18 +115,14 @@ export function ProfileFields({
           id="designation"
           name="designation"
           defaultValue={values.designation ?? ""}
-          onChange={(e) => setDesignation(e.target.value)}
+          onValueChange={setDesignation}
+          options={DESIGNATION_OPTIONS}
+          placeholder="Choose one"
+          emptyLabel="None"
           disabled={disabled}
           className="h-11"
           {...fieldAria("designation", errors.designation, "What describes your work best.")}
-        >
-          <option value="">Choose one</option>
-          {DESIGNATIONS.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.label}
-            </option>
-          ))}
-        </Select>
+        />
       </AuthField>
 
       {designation === "other" ? (
