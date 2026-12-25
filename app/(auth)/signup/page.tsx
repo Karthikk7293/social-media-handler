@@ -33,7 +33,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
 
   const planNote =
     plan === "pro" ? (
-      "Billing isn't live yet, so you start on Free with every feature open. Nothing is charged."
+      "You start on Free. Right after signing up you'll land on the Billing page, where you choose monthly or yearly billing for Pro. Nothing is charged until you pay there."
     ) : plan === "enterprise" ? (
       <>
         For Enterprise, sign up to try it, then{" "}

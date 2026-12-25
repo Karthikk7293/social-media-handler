@@ -1,4 +1,4 @@
-import type { FaqItem } from "@/lib/faq";
+import { BILLING_FAQ, type FaqItem } from "@/lib/faq";
 import { PLANS } from "@/lib/pricing";
 
 const free = PLANS.find((p) => p.id === "free");
@@ -6,15 +6,12 @@ const freeIncludes = new Intl.ListFormat("en", { type: "conjunction" }).format(
   (free?.highlights ?? []).map((h) => h.charAt(0).toLowerCase() + h.slice(1)),
 );
 
-/** Billing questions for /pricing. Honest about billing not being live yet. */
+/** Billing questions for /pricing: paying for Pro (shared with /faq), then what the plans include. */
 export const PRICING_FAQ: FaqItem[] = [
-  {
-    q: "Will I be charged when I pick a plan?",
-    a: "No. Billing isn't live yet. Everyone starts on Free with every feature open, because plan limits aren't enforced yet, and choosing Pro just signs you up. The prices here are what we plan to charge, and we'll show you the terms and the final price before anything is ever charged.",
-  },
+  ...BILLING_FAQ,
   {
     q: "Can I change plans later?",
-    a: "Yes. Once billing is live you'll be able to move between Free, Pro and Enterprise, and between monthly and yearly billing, whenever you need to.",
+    a: "Yes. Upgrade to Pro on the Billing page whenever you like. To go back to Free, cancel Pro: it stays on until the end of the period you've paid for. For Enterprise, contact support.",
   },
   {
     q: "What counts as a social account?",
@@ -31,10 +28,6 @@ export const PRICING_FAQ: FaqItem[] = [
   {
     q: "What's different about Enterprise?",
     a: "Enterprise is for agencies and brands with many accounts and people: unlimited accounts and analytics history, priority support and onboarding. Team members with roles, approvals and single sign-on are still being built and are marked Soon in the table. Tell us what you need and we'll price it for your team.",
-  },
-  {
-    q: "Do prices include tax?",
-    a: "No. Prices exclude applicable taxes, such as GST or VAT, which will be added where they apply once billing is live.",
   },
   {
     q: "Can I run it myself instead?",

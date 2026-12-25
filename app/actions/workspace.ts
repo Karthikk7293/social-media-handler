@@ -11,6 +11,7 @@ import { deleteWorkspaceMetrics } from "@/server/repositories/metrics";
 import { deleteUser } from "@/server/repositories/users";
 import { deleteWorkspaceRecord, renameWorkspace } from "@/server/repositories/workspaces";
 import { clearAnalyticsCache } from "@/server/services/analytics";
+import { endBillingForDeletedWorkspace } from "@/server/services/billing";
 import { clearInboxCache } from "@/server/services/inbox";
 import { deleteAllWorkspacePosts } from "@/server/services/posts";
 import { deletionConfirmed, parseWorkspaceName } from "@/lib/workspace-settings";
@@ -68,7 +69,9 @@ export async function deleteMyWorkspaceAction(_previous: WorkspaceFormState, for
   }
 
   try {
-    // Posts first: cancels their scheduled deliveries and deletes uploaded media before the records go.
+    // Before any data goes: cancel a Pro subscription straight away (best effort), so a deleted account is never charged.
+    await endBillingForDeletedWorkspace(scope, user.userId);
+    // Posts next: cancels their scheduled deliveries and deletes uploaded media before the records go.
     await deleteAllWorkspacePosts(scope);
     clearInboxCache(scope);
     clearAnalyticsCache(scope);

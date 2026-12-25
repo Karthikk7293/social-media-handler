@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Logo } from "@/components/shell/logo";
 import { FOOTER_GROUPS } from "@/lib/marketing";
-import { SITE_REPO } from "@/lib/site";
+import { SITE_NAME, SITE_REPO, legalInfo } from "@/lib/site";
 
 export function SiteFooter() {
+  // The business name (LEGAL_NAME), when it's set and differs from the product's: payment providers look for it.
+  const { operator } = legalInfo();
   return (
     <footer className="no-print border-t border-line bg-surface">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
@@ -36,7 +38,10 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-5 text-sm text-ink-3">
-          <span>© 2026 Social Media Handler</span>
+          <span>
+            © 2026 {SITE_NAME}
+            {operator !== SITE_NAME ? <> · Run by {operator}</> : null}
+          </span>
           <a href={SITE_REPO} className="hover:text-ink">
             Source on GitHub
           </a>

@@ -7,7 +7,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { MIN_AUTH_SECRET_LENGTH } from "@/server/auth/requirements";
 import { requirePermission } from "@/server/auth/viewer";
-import { REQUIRED_ENV, appUrl, envPresence, flags } from "@/server/env";
+import { WEBHOOK_EVENTS } from "@/server/billing/state";
+import { REQUIRED_ENV, appUrl, config, envPresence, flags, razorpayKeyMode } from "@/server/env";
+import { checkPlanPrices } from "@/server/services/billing";
+import { proPriceOptions } from "@/lib/billing";
+import { formatPrice } from "@/lib/pricing";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import type { Platform } from "@/lib/types";
 
@@ -45,7 +49,7 @@ function StatusBadge({ status, note }: { status: Status; note?: string }) {
     case "ready":
       return (
         <Badge tone="good">
-          <CircleCheck className="size-3.5" aria-hidden /> Ready
+          <CircleCheck className="size-3.5" aria-hidden /> {note ? `Ready: ${note}` : "Ready"}
         </Badge>
       );
     case "incomplete":
@@ -118,6 +122,22 @@ export default async function SetupPage() {
   const weakSecret = flags.authSecretPresentButWeak();
   const encryptionInvalid = flags.encryptionKeyPresentButInvalid();
   const stepOne = presenceStatus(REQUIRED_ENV.auth, live);
+
+  // Payments: the three Razorpay keys plus at least one plan id.
+  const rzp = config();
+  const rzpMode = razorpayKeyMode();
+  const keyIdInvalid = Boolean(rzp.razorpayKeyId) && !rzpMode;
+  const planSet = envPresence(REQUIRED_ENV.paymentPlans).some((e) => e.set);
+  const paymentKeysSet = envPresence(REQUIRED_ENV.payments).every((e) => e.set) && !keyIdInvalid && planSet;
+  const paymentsEnv = [...REQUIRED_ENV.payments, ...REQUIRED_ENV.paymentPlans];
+  const paymentsStatus: { status: Status; note?: string } = flags.payments()
+    ? { status: "ready", note: rzpMode === "test" ? "test mode" : "live payments" }
+    : paymentKeysSet
+      ? { status: "blocked", note: NEEDS_STEP_ONE }
+      : { status: envPresence(paymentsEnv).some((e) => e.set) || keyIdInvalid ? "incomplete" : "missing" };
+  // With keys set, ask Razorpay whether the plans charge what the app shows (also catches wrong keys).
+  const planProblems = rzp.razorpayKeyId && rzp.razorpayKeySecret && planSet ? await checkPlanPrices() : [];
+  const proPrices = proPriceOptions();
 
   const services: Service[] = [
     {
@@ -218,6 +238,68 @@ export default async function SetupPage() {
         </>,
       ],
       links: [{ label: "Vercel cron docs", href: "https://vercel.com/docs/cron-jobs" }],
+    },
+    {
+      id: "payments",
+      title: "Payments (Razorpay)",
+      unlocks:
+        "Lets people buy Pro on the Billing page, monthly or yearly in rupees, through Razorpay Checkout (cards, UPI and net banking). Until it's set, Billing is a Demo with Upgrade switched off.",
+      cost: "No setup or monthly fee. Razorpay takes a fee per successful payment: 2% on most Indian cards, UPI and net banking, plus 18% GST on that fee; card subscriptions add 0.9%",
+      env: paymentsEnv,
+      status: paymentsStatus.status,
+      statusNote: paymentsStatus.note,
+      steps: [
+        <>
+          Start in <strong className="font-medium text-ink">Test mode</strong> (the switch in the Razorpay Dashboard). Under Account &amp;
+          Settings → Websites &amp; API keys, generate a key and set <Code>RAZORPAY_KEY_ID</Code> (it starts with <Code>rzp_test_</Code>) and{" "}
+          <Code>RAZORPAY_KEY_SECRET</Code>. The Billing page shows a “Test mode” badge while these are test keys.
+          {keyIdInvalid ? <Problem>RAZORPAY_KEY_ID doesn&apos;t look like a Razorpay key id (rzp_test_… or rzp_live_…).</Problem> : null}
+        </>,
+        <>
+          Under Subscriptions → Plans, create two INR plans: “Pro monthly”, billed every 1 month at{" "}
+          <strong className="font-medium text-ink">{proPrices ? formatPrice(proPrices.monthly.amount, "INR") : "the monthly price"}</strong>, and
+          “Pro yearly”, billed every 1 year at{" "}
+          <strong className="font-medium text-ink">{proPrices ? formatPrice(proPrices.yearly.amount, "INR") : "the yearly price"}</strong> (the
+          prices on the pricing page). Put their ids (<Code>plan_…</Code>) in <Code>RAZORPAY_PLAN_PRO_MONTHLY</Code> and{" "}
+          <Code>RAZORPAY_PLAN_PRO_YEARLY</Code>. Set only one to offer only that billing period.
+          {planProblems.map((problem) => (
+            <Problem key={problem}>{problem}</Problem>
+          ))}
+        </>,
+        <>
+          Under Account &amp; Settings → Webhooks, add a webhook for <Code>{callback("/api/billing/webhook")}</Code> with a secret you make up (
+          <Code>openssl rand -hex 32</Code>), and put the same secret in <Code>RAZORPAY_WEBHOOK_SECRET</Code>. Tick these events:{" "}
+          {WEBHOOK_EVENTS.map((event, n) => (
+            <span key={event}>
+              <Code>{event}</Code>
+              {n < WEBHOOK_EVENTS.length - 1 ? " " : ""}
+            </span>
+          ))}
+          .
+        </>,
+        <>
+          Redeploy, then on <Link href="/billing" className="text-accent-text hover:underline">Billing</Link> pay with one of Razorpay&apos;s
+          test cards: Pro turns on, and cancelling shows “Pro until …”. Test and live mode each need their own keys, plans and webhook.
+        </>,
+        <>
+          To go live, switch the Dashboard to Live mode (your Razorpay account must be activated and the website verified), create the same
+          two plans and the webhook there, and put the live key id, key secret, plan ids and webhook secret in Vercel&apos;s Production
+          environment. Subscriptions paid with test keys never count as Pro once live keys are in.
+        </>,
+      ],
+      note: (
+        <>
+          <strong className="font-medium text-ink">The webhook keeps plans up to date.</strong> Renewals, failed payments and cancellations
+          reach the app only through it, so if Razorpay shows it as disabled (after 24 hours of failed deliveries), fix the URL or secret and
+          turn it back on.
+        </>
+      ),
+      links: [
+        { label: "Razorpay Dashboard", href: "https://dashboard.razorpay.com/" },
+        { label: "Subscriptions guide", href: "https://razorpay.com/docs/payments/subscriptions/" },
+        { label: "Test cards", href: "https://razorpay.com/docs/payments/payments/test-card-details/" },
+        { label: "Razorpay pricing", href: "https://razorpay.com/pricing/" },
+      ],
     },
     platformService("instagram", {
       unlocks: "Instagram analytics, comments and DMs, and publishing photos, carousels, Reels and Stories (Stories need a business account). Needs a professional (business or creator) account.",

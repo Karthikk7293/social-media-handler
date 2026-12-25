@@ -4,8 +4,10 @@ import { defineCollection } from "../db/client";
 
 /**
  * A security log: who signed in, connected or removed an account, published
- * or deleted a post, deleted a workspace. Kept 180 days. Never stores tokens,
- * post text or anything a platform returned; `detail` is a short summary.
+ * or deleted a post, deleted a workspace, and what happened to its Pro
+ * subscription. Kept 180 days. Never stores tokens, post text, payment
+ * details or anything a platform returned; `detail` is a short summary
+ * (for billing: Razorpay ids and statuses).
  */
 export type AuditEvent =
   | "auth.signin"
@@ -17,7 +19,11 @@ export type AuditEvent =
   | "post.publish"
   | "post.delete"
   | "workspace.rename"
-  | "workspace.delete";
+  | "workspace.delete"
+  | "billing.checkout"
+  | "billing.cancel"
+  | "billing.webhook"
+  | "billing.payment_failed";
 
 interface AuditDoc {
   _id: string;

@@ -23,17 +23,18 @@ action or a collection.
 
 ```
 app/                       Routes. UI only: no MongoDB, no process.env.
-  (marketing)/             Public site: landing, pricing, FAQ, legal. Static.
+  (marketing)/             Public site: landing, pricing, FAQ, about, contact, legal (terms, privacy,
+                           refunds, data deletion). Static.
     demo/                  The interactive demo (/demo) for signed-out visitors: sample data, nothing saved.
                            Its pieces live in components/demo/.
   (auth)/                  Sign-in and sign-up, both with Google.
   (app)/                   The product: dashboard, analytics, reports, compose, calendar, posts, inbox,
-                           accounts, settings, and the admin-only setup page. Signed-in users only (Setup is
+                           accounts, billing, settings, and the admin-only setup page. Signed-in users only (Setup is
                            also open before the app is configured).
   actions/                 Server Actions: the app's own mutation API (forms and buttons call these).
                            workspace.ts renames and deletes a workspace.
   api/                     HTTP endpoints for outsiders: OAuth callbacks, QStash webhook, Vercel cron,
-                           CSV export, upload signing.
+                           Razorpay webhook (billing/webhook), CSV export, upload signing.
 components/                React components. Client components get plain data (DTOs) as props.
 lib/                       Shared and browser-safe: types, formatting, validation, pricing, FAQ, and the
                            security headers (security-headers.ts, used by next.config.ts).
@@ -47,6 +48,8 @@ server/                    Server-only. Nothing here can be imported by a client
   platforms/               Instagram, Facebook, YouTube and X adapters behind one interface.
   demo/                    Sample data (the demo shop), for platforms that aren't connected yet.
   security/                Token encryption (AES-256-GCM).
+  billing/                 Razorpay: REST calls (razorpay.ts, server-only) and pure rules: signatures, config and
+                           plan choice, event → state, webhook steps.
 proxy.ts                   Optimistic redirect before app pages render (cookies only): to /demo, or to /login
                            for Settings and Setup.
 ```
@@ -89,6 +92,8 @@ Background work (no user present):
 ```
 Vercel cron (daily, CRON_SECRET) ──▶ app/api/cron/daily ──▶ publishDuePosts() + syncAllAccounts()
 QStash (signed message)          ──▶ app/api/publish     ──▶ publishPost(postId)
+Razorpay (signed webhook)        ──▶ app/api/billing/webhook ──▶ processRazorpayWebhook(): raw-body signature,
+                                     once per event id, workspace from the stored subscription id
 ```
 
 Jobs read the document first and act inside `trustedScope(doc.workspaceId)`. They never take a workspace from the
@@ -115,6 +120,7 @@ of every device" bumps it) and email. Turning a user off locks them out on their
 | Public site, /demo, /login, /signup | ✓ | ✓ | ✓ | ✓ |
 | Dashboard, analytics, reports, compose, calendar, posts, inbox, accounts | → /demo | → /demo | own data | own data |
 | /settings (workspace & privacy) | → /demo | → /login | ✓ | ✓ |
+| /billing (plan and payments) | → /demo | → /login | own workspace | own workspace |
 | /setup (keys checklist, names only) | ✓ | → /login | 404 | ✓ |
 
 Redirects carry the page that was asked for as `?next=`, so signing in brings the visitor back to it. Inside a
@@ -156,6 +162,8 @@ database.
 | `posts` | Drafts, scheduled and published posts, per-account results | `workspaceId` |
 | `metrics_daily` | Daily numbers per account | `workspaceId` |
 | `inbox_state` | Read and replied marks for inbox items | `workspaceId` |
+| `billing` | Each workspace's Pro subscription: Razorpay subscription and plan ids, billing period, status, period end, cancel at period end, test/live mode. No card, UPI or bank details | `_id` = workspaceId; unique subscriptionId |
+| `billing_events` | Razorpay webhook event ids already handled; expire after 30 days | Event id; no workspace data |
 | `audit_log` | Sign-ins, connects, publishes, deletions (ids only); expires after 180 days | `workspaceId` |
 
 Indexes are declared next to each collection (`defineCollection`) and created on first use.
@@ -175,6 +183,11 @@ Indexes are declared next to each collection (`defineCollection`) and created on
 - Machine endpoints check secrets: `CRON_SECRET` (constant-time) for the cron, QStash signatures for publishing.
 - Response headers: Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy,
   `Permissions-Policy`, and HSTS in production.
+- Payments: Razorpay Checkout collects payment details. The server picks the plan (so the amount), verifies
+  Checkout's signature (HMAC-SHA256 of payment_id|subscription_id with the key secret) against the subscription on
+  record, and every webhook's `X-Razorpay-Signature` over the raw body, both in constant time. Webhook events are
+  handled once per event id, and older events never overwrite newer state. The CSP allows checkout, cdn, api and
+  lumberjack.razorpay.com; COOP is `same-origin-allow-popups` so Checkout's bank and 3-D Secure pop-ups work.
 - Errors shown to people never include tokens or raw platform responses.
 - `server-only` on every server module that touches secrets, MongoDB or platforms: importing one from a client
   component fails the build. The few pure modules without it (token signing, access rules, scope, encryption
@@ -185,7 +198,8 @@ Indexes are declared next to each collection (`defineCollection`) and created on
 - People only ever see their own workspace. Admins also see the Setup checklist; there is no admin view of other
   workspaces.
 - **Settings → Delete my account and data** removes the user, the workspace, connected accounts and tokens, posts
-  (cancelling scheduled ones), stored analytics, inbox marks and the workspace's uploads, then signs them out. The
+  (cancelling scheduled ones), stored analytics, inbox marks and the workspace's uploads, then signs them out. It
+  first cancels any Pro subscription straight away (best effort; a failure is logged with the subscription id). The
   audit log keeps id-only records until they expire.
 - The audit log never stores tokens, post text, or emails of people who aren't users.
 

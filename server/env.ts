@@ -2,6 +2,7 @@ import "server-only";
 import { publicOrigin } from "../lib/domain";
 import type { Platform } from "../lib/types";
 import { emailList, isLiveConfigured, strongAuthSecret, validEncryptionKey } from "./auth/requirements";
+import { paymentsReady, razorpayMode, type PlanIds, type RazorpayMode } from "./billing/config";
 
 /**
  * Every setting the app reads from the environment, in one place.
@@ -49,7 +50,22 @@ export function config() {
     xClientSecret: read("X_CLIENT_SECRET"),
     /** Reading from the X API costs money per post read; off unless explicitly enabled. */
     xEnableReads: read("X_ENABLE_READS") === "true",
+
+    /** Razorpay: the key id is public (Checkout gets it); the two secrets never leave the server. */
+    razorpayKeyId: read("RAZORPAY_KEY_ID"),
+    razorpayKeySecret: read("RAZORPAY_KEY_SECRET"),
+    razorpayWebhookSecret: read("RAZORPAY_WEBHOOK_SECRET"),
+    /** Plan ids from the Razorpay dashboard. Only the billing periods with a plan are offered. */
+    razorpayPlans: {
+      monthly: read("RAZORPAY_PLAN_PRO_MONTHLY"),
+      yearly: read("RAZORPAY_PLAN_PRO_YEARLY"),
+    } satisfies PlanIds,
   };
+}
+
+/** Test or live Razorpay keys (from the key id's prefix), or null if no valid key id is set. */
+export function razorpayKeyMode(): RazorpayMode | null {
+  return razorpayMode(config().razorpayKeyId);
 }
 
 function hasValidEncryptionKey(): boolean {
@@ -102,6 +118,21 @@ export const flags = {
         return Boolean(c.xClientId && c.xClientSecret);
     }
   },
+  /**
+   * Pro can be bought: the app is live and the Razorpay key id, key secret,
+   * webhook secret and at least one plan id are set. Otherwise the Billing
+   * page is a Demo with Upgrade switched off.
+   */
+  payments(): boolean {
+    const c = config();
+    return paymentsReady({
+      live: flags.live(),
+      keyId: c.razorpayKeyId,
+      keySecret: c.razorpayKeySecret,
+      webhookSecret: c.razorpayWebhookSecret,
+      plans: c.razorpayPlans,
+    });
+  },
   encryptionKeyPresentButInvalid(): boolean {
     return Boolean(config().tokenEncryptionKey) && !hasValidEncryptionKey();
   },
@@ -123,6 +154,9 @@ export const REQUIRED_ENV = {
   facebook: ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
   youtube: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
   x: ["X_CLIENT_ID", "X_CLIENT_SECRET"],
+  /** Razorpay: all three, plus at least one of the plan ids below. */
+  payments: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
+  paymentPlans: ["RAZORPAY_PLAN_PRO_MONTHLY", "RAZORPAY_PLAN_PRO_YEARLY"],
 } as const;
 
 /** Which of the given env vars are set (names only; values never leave the server). */

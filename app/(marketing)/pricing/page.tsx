@@ -8,6 +8,7 @@ import { ComparisonTable } from "@/components/marketing/pricing/comparison-table
 import { PRICING_FAQ } from "@/components/marketing/pricing/pricing-faq";
 import { PricingPlans } from "@/components/marketing/pricing/pricing-plans";
 import { pricingJsonLd, serializeJsonLd } from "@/components/marketing/pricing/structured-data";
+import { PAYMENT_METHODS, proBilledPrices } from "@/lib/billing-policy";
 import { appUrl } from "@/server/env";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO, legalInfo } from "@/lib/site";
 import "../landing.css";
@@ -15,7 +16,7 @@ import "../landing.css";
 const TITLE = "Pricing";
 const FULL_TITLE = `${TITLE} · ${SITE_NAME}`;
 const DESCRIPTION =
-  "Free, Pro and Enterprise plans for scheduling posts, analytics and a unified inbox across Instagram, Facebook, YouTube and X. Prices in USD and INR.";
+  "Free, Pro and Enterprise plans for scheduling posts, analytics and a unified inbox across Instagram, Facebook, YouTube and X. Pro is billed in rupees through Razorpay; cancel any time.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -44,6 +45,8 @@ export default function PricingPage() {
     description: DESCRIPTION,
   });
   const contact = legalInfo();
+  const pro = proBilledPrices();
+  const linkClass = "font-medium text-accent-text hover:underline";
 
   return (
     <>
@@ -66,8 +69,13 @@ export default function PricingPage() {
           <p className="mx-auto mt-8 flex max-w-2xl items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">
             <Info className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
             <span>
-              <span className="font-semibold text-ink">Billing isn&rsquo;t live yet.</span> Everyone starts on Free with every
-              feature open. Choosing Pro just signs you up, and nothing is charged.
+              <span className="font-semibold text-ink">Pro is billed in Indian rupees through Razorpay.</span> Pay by card, UPI or
+              net banking, and cancel any time on the Billing page: Pro stays on until the end of the period you&rsquo;ve paid
+              for. Free needs no card. See the{" "}
+              <Link href="/refunds" className={linkClass}>
+                cancellation &amp; refund policy
+              </Link>
+              .
             </span>
           </p>
 
@@ -77,8 +85,9 @@ export default function PricingPage() {
           </div>
 
           <p className="mt-8 text-center text-sm text-ink-2">
-            Prices exclude applicable taxes. Prefer to run it yourself?{" "}
-            <a href={SITE_REPO} className="font-medium text-accent-text hover:underline" rel="noopener">
+            Dollar prices are for reference; Pro is charged in rupees. Whether a price includes tax such as GST is shown at
+            checkout. Prefer to run it yourself?{" "}
+            <a href={SITE_REPO} className={linkClass} rel="noopener">
               It&rsquo;s open source
             </a>
             .
@@ -103,16 +112,27 @@ export default function PricingPage() {
 
           <div className="mt-12 rounded-2xl border border-line bg-surface p-6">
             <h3 className="font-semibold">Billing notes</h3>
-            <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-ink-2 marker:text-ink-3">
-              <li>Prices exclude applicable taxes, such as GST or VAT.</li>
+            <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-ink-2 marker:text-ink-3 [&_a]:font-medium [&_a]:text-accent-text [&_a:hover]:underline">
               <li>
-                Billing isn&rsquo;t live yet. Everyone starts on Free with every feature open, because plan limits
-                aren&rsquo;t enforced yet. Choosing Pro just signs you up, and nothing is charged.
+                Pro is billed in Indian rupees (INR) through Razorpay
+                {pro ? (
+                  <>
+                    : {pro.monthly} a month, or {pro.yearlyTotal} a year ({pro.yearlyPerMonth} a month)
+                  </>
+                ) : null}
+                . It&rsquo;s paid in advance and renews automatically until you cancel.
               </li>
-              <li>We&rsquo;ll show you the terms before anything is ever charged.</li>
+              <li>US dollar prices are shown for reference only. You&rsquo;re charged the rupee price.</li>
+              <li>You pay with {PAYMENT_METHODS} in Razorpay Checkout. Card and bank details go to Razorpay, not to this app.</li>
+              <li>
+                Cancel any time on the Billing page. Pro stays on until the end of the period you&rsquo;ve paid for, and nothing
+                more is charged. Unused time isn&rsquo;t refunded; the{" "}
+                <Link href="/refunds">Cancellation &amp; refund policy</Link> explains when a payment is refunded.
+              </li>
+              <li>Whether a price includes tax such as GST, and how much, is shown at checkout before you pay.</li>
               <li>Yearly prices are shown per month and billed once a year.</li>
-              <li>Prices are shown in US dollars and Indian rupees.</li>
-              <li className="[&_a]:font-medium [&_a]:text-accent-text [&_a:hover]:underline">
+              <li>Free stays free and needs no card.</li>
+              <li>
                 For Enterprise, <ContactLink info={contact} />.
               </li>
             </ul>
@@ -126,7 +146,7 @@ export default function PricingPage() {
             <h2 id="pricing-faq-title" className="text-3xl font-semibold tracking-tight">
               Billing questions
             </h2>
-            <p className="mt-3 text-ink-2">Plans, accounts and what happens before billing starts.</p>
+            <p className="mt-3 text-ink-2">Paying, cancelling, refunds and what each plan includes.</p>
             <Link href="/faq" className="mt-6 inline-flex items-center gap-1.5 font-medium text-accent-text hover:underline">
               All questions
               <ArrowRight className="size-4" aria-hidden />

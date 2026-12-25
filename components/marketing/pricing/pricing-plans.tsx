@@ -4,10 +4,18 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
+import { BILLED_CURRENCY } from "@/lib/billing-policy";
 import { CURRENCIES, PLANS, formatPrice, yearlySavingPercent, type Billing, type Currency, type Plan } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 const CURRENCY_NAMES: Record<Currency, string> = { USD: "US dollars", INR: "Indian rupees" };
+
+/** The billed currency first; the others are for reference. */
+const CURRENCY_ORDER: Currency[] = [BILLED_CURRENCY, ...CURRENCIES.filter((c) => c !== BILLED_CURRENCY)];
+
+function currencyLabel(c: Currency): string {
+  return c === BILLED_CURRENCY ? CURRENCY_NAMES[c] : `${CURRENCY_NAMES[c]}, for reference`;
+}
 
 /** The best yearly saving among the priced plans, in this currency. */
 function bestSaving(currency: Currency): number {
@@ -16,11 +24,13 @@ function bestSaving(currency: Currency): number {
 
 /**
  * The billing and currency switches and the three plan cards. Defaults to
- * yearly in USD, which is also what the server renders.
+ * yearly in rupees, the currency Pro is billed in (through Razorpay), which is
+ * also what the server renders. Other currencies are shown for reference only,
+ * and each card then says what is actually charged in rupees.
  */
 export function PricingPlans() {
   const [billing, setBilling] = useState<Billing>("yearly");
-  const [currency, setCurrency] = useState<Currency>("USD");
+  const [currency, setCurrency] = useState<Currency>(BILLED_CURRENCY);
   const saving = bestSaving(currency);
 
   return (
@@ -53,11 +63,11 @@ export function PricingPlans() {
           legend="Currency"
           value={currency}
           onChange={setCurrency}
-          options={CURRENCIES.map((c) => ({ value: c, label: c, srLabel: CURRENCY_NAMES[c] }))}
+          options={CURRENCY_ORDER.map((c) => ({ value: c, label: c, srLabel: currencyLabel(c) }))}
         />
       </div>
       <p className="sr-only" aria-live="polite">
-        Showing {billing} prices in {CURRENCY_NAMES[currency]}.
+        Showing {billing} prices in {currencyLabel(currency)}.
       </p>
 
       <ul className="mx-auto mt-12 grid max-w-xl gap-6 lg:max-w-none lg:grid-cols-3">
@@ -135,9 +145,16 @@ function PlanCard({ plan, billing, currency }: { plan: Plan; billing: Billing; c
   const amount = price ? (billing === "yearly" ? price.yearly : price.monthly) : null;
   const saving = price ? yearlySavingPercent(price) : 0;
 
+  // What is actually charged, in the billed currency, whichever currency is on show.
+  const billed = plan.price?.[BILLED_CURRENCY] ?? null;
   let note: string;
-  if (price === null) note = "Priced for your accounts and team";
+  if (price === null || billed === null) note = "Priced for your accounts and team";
   else if (free) note = "Free plan, no card needed";
+  else if (currency !== BILLED_CURRENCY)
+    note =
+      billing === "yearly"
+        ? `Reference price. Billed in rupees: ${formatPrice(billed.yearly * 12, BILLED_CURRENCY)} a year`
+        : `Reference price. Billed in rupees: ${formatPrice(billed.monthly, BILLED_CURRENCY)} a month`;
   else if (billing === "yearly") note = `Billed yearly: ${formatPrice(price.yearly * 12, currency)} a year`;
   else note = saving > 0 ? `Billed monthly. Save ${saving}% with yearly billing.` : "Billed monthly";
 

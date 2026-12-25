@@ -68,6 +68,14 @@ export default function PrivacyPage() {
             store only which items you&apos;ve read or replied to. Replies you write are sent to the platform.
           </dd>
 
+          <dt>Payments</dt>
+          <dd>
+            If you subscribe to Pro, you pay in Razorpay Checkout. Razorpay collects the payment details you enter there, such as
+            card, UPI or bank details and your phone number and email address, under its own privacy policy. Card numbers and
+            bank details never reach the app. From Razorpay, the app stores only your subscription&apos;s Razorpay ID, its plan,
+            its status and the date the current period ends, with your workspace.
+          </dd>
+
           <dt>Security log</dt>
           <dd>
             A record of security events: signing in and out, refused sign-ins, connecting or disconnecting an account, publishing or
@@ -79,7 +87,8 @@ export default function PrivacyPage() {
           <dd>
             Only these two, both httpOnly: a signed session cookie that keeps you signed in (for up to 30 days, or until you
             sign out), and a short-lived cookie that protects the sign-in and account-connection steps and expires after 10
-            minutes. There are no advertising or tracking cookies.
+            minutes. There are no advertising or tracking cookies. Razorpay Checkout, which opens only when you pay, may set
+            its own cookies, for example to prevent fraud, under Razorpay&apos;s privacy policy.
           </dd>
 
           <dt>Request logs</dt>
@@ -96,7 +105,8 @@ export default function PrivacyPage() {
           <ul>
             <li>to sign you in and keep your workspace private to you;</li>
             <li>to publish what you write and schedule, to the accounts you choose;</li>
-            <li>to show your analytics, reports and inbox, and to send the replies you write; and</li>
+            <li>to show your analytics, reports and inbox, and to send the replies you write;</li>
+            <li>to bill you for Pro, and to keep the records that tax and accounting law require; and</li>
             <li>to keep the service secure and prevent abuse.</li>
           </ul>
           <p>
@@ -104,7 +114,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             Where the GDPR applies, we rely on providing the service you asked for (our contract with you), our legitimate
-            interest in keeping it secure, and your consent where we ask for it, such as when you connect an account.
+            interest in keeping it secure, our legal obligations, such as keeping tax records, and your consent where we ask for
+            it, such as when you connect an account.
           </p>
         </>
       ),
@@ -120,14 +131,19 @@ export default function PrivacyPage() {
               <strong>Vercel</strong>: hosting the app.
             </li>
             <li>
-              <strong>MongoDB Atlas</strong>: the database (your user record and workspace, connected accounts and their
-              encrypted tokens, posts, analytics, inbox read markers and the security log).
+              <strong>MongoDB Atlas</strong>: the database (your user record and workspace, including its plan and subscription
+              details, connected accounts and their encrypted tokens, posts, analytics, inbox read markers and the security log).
             </li>
             <li>
               <strong>Cloudinary</strong>: storing and processing the images and videos you upload.
             </li>
             <li>
               <strong>Upstash</strong>: triggering scheduled posts on time. It receives a post&apos;s ID and time, not its content.
+            </li>
+            <li>
+              <strong>Razorpay</strong>: processing payments for Pro. It receives the payment details you enter at checkout and
+              handles them under <a href="https://razorpay.com/privacy/">its privacy policy</a>, and it sends the app your
+              subscription&apos;s ID, plan, status and period end.
             </li>
           </ul>
           <p>
@@ -210,6 +226,14 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Inbox read markers</strong>: until you delete your account.
+            </li>
+            <li>
+              <strong>Subscription details</strong> (Razorpay ID, plan, status and period end): until you delete your account.
+            </li>
+            <li>
+              <strong>Billing records</strong>: records of payments and invoices that tax and accounting law require are kept for
+              as long as that law requires, even after you delete your account. Razorpay keeps its own records of each payment
+              under its policy and the law.
             </li>
             <li>
               <strong>Security log</strong>: 180 days, then deleted automatically. Entries hold ids only, which no longer lead to

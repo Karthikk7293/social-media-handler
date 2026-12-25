@@ -34,6 +34,7 @@ piece unlocks, and the exact redirect URIs to register. Once the app is live, on
 | Instagram, Facebook | Analytics, inbox, publishing. Your own accounts need no Meta app review; other people's do | Free |
 | YouTube | Channel analytics, comment replies, uploads | Free (API quota) |
 | X | Publishing (about a cent per post). Live X analytics/mentions only with `X_ENABLE_READS=true` | Paid per request |
+| Razorpay (`RAZORPAY_*`) | Pro billing in INR: monthly or yearly subscriptions, cancel at period end, webhook-driven state. Without the keys, `/billing` is a Demo with Upgrade switched off | No monthly fee; a fee per successful payment |
 
 All variables are listed in [`.env.example`](.env.example).
 
@@ -55,6 +56,11 @@ In this order (the Setup page walks through the same steps with your real redire
    reconnecting every account.
 5. Deploy. The app is now live. Then add whichever of Cloudinary, QStash, `CRON_SECRET` and the platform app keys you
    need, and connect accounts on the Accounts page.
+6. **Payments (optional).** In Razorpay (test mode first) create the two INR plans (Pro monthly ₹1,299, Pro yearly
+   ₹11,988), a webhook to `https://social.karthiq.in/api/billing/webhook`, and set `RAZORPAY_KEY_ID`,
+   `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_PLAN_PRO_MONTHLY` and `RAZORPAY_PLAN_PRO_YEARLY`. The
+   Setup page (`/setup#payments`) lists the events to tick and checks each plan's price. See
+   [docs/RELEASE.md](docs/RELEASE.md) before switching to live keys.
 
 ## Run it
 
@@ -84,9 +90,25 @@ Node 20.9+ (Next.js 16). Deploys to Vercel as is; `vercel.json` registers the da
 - **Audit log.** Sign-ins, sign-outs, account connections, publishing, deletions and workspace changes are logged with
   ids only (no tokens, no post text) and deleted automatically after 180 days.
 - **Delete my data.** Settings → "Delete my account and data" deletes the account and everything in the workspace
-  (accounts, tokens, posts, uploaded media, analytics, inbox markers) and signs out.
+  (accounts, tokens, posts, uploaded media, analytics, inbox markers) and signs out. It also cancels a Pro
+  subscription immediately; billing records that tax law requires are kept.
 - **Headers.** Every response sends a Content Security Policy, HSTS (production), `X-Frame-Options: DENY`,
   `nosniff`, a strict referrer policy and a Permissions-Policy (`lib/security-headers.ts`, wired in `next.config.ts`).
+
+## Public pages and payments
+
+The public site has the pages Razorpay's website check asks for: About (`/about`), Contact (`/contact`), Pricing
+(`/pricing`), Terms (`/terms`), Privacy (`/privacy`) and Cancellation & refunds (`/refunds`, which also covers
+delivery). Before submitting the site to Razorpay, set `SUPPORT_EMAIL`, `LEGAL_NAME` (the business name on your
+Razorpay account) and `LEGAL_JURISDICTION`; `LEGAL_ADDRESS` and `SUPPORT_PHONE` are optional and show on /contact when
+set. Pro is billed in rupees; dollar prices are for reference. The refund window, refund and reply times and the
+price-change notice live in `lib/billing-policy.ts`.
+
+## Checks before deploying
+
+Every push runs GitHub's **Checks** workflow (secrets scan, typecheck, lint, unit tests, payments and security,
+dependency audit, production build). Vercel builds production from `main`, so require **All checks passed** on
+`main` in the repository settings. The full pre-deploy and go-live checklist is in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## How it's built
 

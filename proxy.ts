@@ -5,7 +5,7 @@ import { cookieNames, verifySession } from "@/server/auth/token";
 /**
  * Optimistic gate for the app pages, run before they render. Without a valid
  * session cookie a visitor sees the interactive demo (/demo) instead of a
- * workspace page, and /login for Settings and Setup; either way the page they
+ * workspace page, and /login for Settings, Billing and Setup; either way the page they
  * asked for rides along as ?next=, so signing in brings them back to it.
  * Before the app is configured nobody can sign in, so every page but Setup
  * (the configuration checklist) shows the demo.
@@ -14,7 +14,7 @@ import { cookieNames, verifySession } from "@/server/auth/token";
  * (user still exists and is active, role, workspace) happen in
  * server/auth/viewer.ts, which every page, action and route calls.
  */
-const SIGNED_IN_ONLY = ["/setup", "/settings"];
+const SIGNED_IN_ONLY = ["/setup", "/settings", "/billing"];
 
 function under(path: string, prefixes: readonly string[]): boolean {
   return prefixes.some((p) => path === p || path.startsWith(`${p}/`));
@@ -51,6 +51,7 @@ export const config = {
     "/inbox/:path*",
     "/accounts/:path*",
     "/settings/:path*",
+    "/billing/:path*",
     "/setup/:path*",
   ],
 };

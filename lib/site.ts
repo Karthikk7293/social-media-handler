@@ -43,6 +43,10 @@ export interface LegalInfo {
   contactEmail: string | null;
   contactHref: string;
   contactLabel: string;
+  /** Optional, shown on /contact when set: the operator's postal address (LEGAL_ADDRESS). */
+  address: string | null;
+  /** Optional, shown on /contact when set: a support phone number (SUPPORT_PHONE). */
+  phone: string | null;
 }
 
 export function legalInfo(): LegalInfo {
@@ -53,5 +57,7 @@ export function legalInfo(): LegalInfo {
     contactEmail: email,
     contactHref: email ? `mailto:${email}` : `${SITE_REPO}/issues`,
     contactLabel: email ?? "the project's GitHub issues page",
+    address: process.env.LEGAL_ADDRESS?.trim() || null,
+    phone: process.env.SUPPORT_PHONE?.trim() || null,
   };
 }

@@ -84,6 +84,7 @@ export default async function SettingsPage() {
               <li>Your connected accounts and their encrypted tokens</li>
               <li>Your posts, drafts and schedules, and the media you uploaded</li>
               <li>Your stored analytics and inbox read markers</li>
+              <li>Any Pro subscription, cancelled straight away so you&apos;re not charged again</li>
               <li>Your workspace and your account</li>
             </ul>
             <p>

@@ -1,24 +1,27 @@
 /**
  * JSON-LD for /pricing: the page, its place in the site, and the app with an
- * Offer per priced plan and billing period (USD). No ratings or reviews.
+ * Offer per priced plan and billing period, in the currency Pro is billed in
+ * (INR, through Razorpay). Prices in other currencies on the page are for
+ * reference only, so they aren't offers. No ratings or reviews.
  * Pure (relative .ts imports only), so node:test can load it.
  */
-import { PLANS, type Plan } from "../../../lib/pricing.ts";
+import { BILLED_CURRENCY } from "../../../lib/billing-policy.ts";
+import { PLANS, type Currency, type Plan } from "../../../lib/pricing.ts";
 
-const PRE_ORDER = "https://schema.org/PreOrder";
+const IN_STOCK = "https://schema.org/InStock";
 
 export interface OfferLd {
   "@type": "Offer";
   name: string;
   url: string;
   price: number;
-  priceCurrency: "USD";
+  priceCurrency: Currency;
   availability: string;
   description: string;
   priceSpecification?: {
     "@type": "UnitPriceSpecification";
     price: number;
-    priceCurrency: "USD";
+    priceCurrency: Currency;
     /** ISO 8601 duration of one billing period. */
     billingDuration: "P1M" | "P1Y";
     /** UN/CEFACT unit: MON (month) or ANN (year). */
@@ -27,35 +30,35 @@ export interface OfferLd {
 }
 
 /**
- * One Offer per priced plan and billing period. A free plan is one Offer at 0;
- * Enterprise (custom price) has none. Billing isn't live, so every Offer is a
- * pre-order: choosing a plan signs you up on Free, and nothing is charged.
+ * One Offer per priced plan and billing period, in the billed currency. A free
+ * plan is one Offer at 0; Enterprise (custom price) has none. Free is open to
+ * anyone, and Pro is sold through Razorpay, so both are available now.
  */
-export function planOffers(base: string, plans: readonly Plan[] = PLANS): OfferLd[] {
+export function planOffers(base: string, plans: readonly Plan[] = PLANS, currency: Currency = BILLED_CURRENCY): OfferLd[] {
   const url = `${base}/pricing`;
   return plans.flatMap((plan): OfferLd[] => {
-    const usd = plan.price?.USD;
-    if (!usd) return [];
+    const price = plan.price?.[currency];
+    if (!price) return [];
     const common = {
       "@type": "Offer" as const,
       url,
-      priceCurrency: "USD" as const,
-      availability: PRE_ORDER,
+      priceCurrency: currency,
+      availability: IN_STOCK,
       description: plan.tagline,
     };
-    if (usd.monthly === 0 && usd.yearly === 0) {
+    if (price.monthly === 0 && price.yearly === 0) {
       return [{ ...common, name: plan.name, price: 0 }];
     }
-    const yearTotal = usd.yearly * 12;
+    const yearTotal = price.yearly * 12;
     return [
       {
         ...common,
         name: `${plan.name}, billed monthly`,
-        price: usd.monthly,
+        price: price.monthly,
         priceSpecification: {
           "@type": "UnitPriceSpecification",
-          price: usd.monthly,
-          priceCurrency: "USD",
+          price: price.monthly,
+          priceCurrency: currency,
           billingDuration: "P1M",
           referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" },
         },
@@ -67,7 +70,7 @@ export function planOffers(base: string, plans: readonly Plan[] = PLANS): OfferL
         priceSpecification: {
           "@type": "UnitPriceSpecification",
           price: yearTotal,
-          priceCurrency: "USD",
+          priceCurrency: currency,
           billingDuration: "P1Y",
           referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "ANN" },
         },
