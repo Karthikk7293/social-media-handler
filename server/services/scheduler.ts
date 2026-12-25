@@ -12,6 +12,10 @@ import { appUrl, config, flags } from "../env";
  *
  * Every function is a no-op when QStash isn't configured; then the daily
  * cron (publishDuePosts) publishes due posts once a day.
+ *
+ * The message carries only the post id and its time, never a workspace:
+ * /api/publish reads the workspace from the stored post, so a message can't
+ * be pointed at another workspace.
  */
 
 /** Longest single delay we ask QStash for: the free plan's 7 days, minus an hour of headroom. */
@@ -68,5 +72,26 @@ export async function cancelPublish(messageId: string | null | undefined): Promi
   } catch (err) {
     const status = (err as { status?: number }).status;
     if (status !== 404) console.warn("[scheduler] could not cancel QStash message", messageId, err);
+  }
+}
+
+/** Most message ids per bulk-cancel request. */
+const CANCEL_BATCH = 100;
+
+/**
+ * Cancels many queued messages (workspace deletion). Never throws, like
+ * cancelPublish: anything left over is ignored by /api/publish once the
+ * posts are gone.
+ */
+export async function cancelPublishMany(messageIds: readonly string[]): Promise<void> {
+  const ids = [...new Set(messageIds.filter((id) => id !== ""))];
+  if (ids.length === 0 || !flags.scheduler()) return;
+  for (let i = 0; i < ids.length; i += CANCEL_BATCH) {
+    const batch = ids.slice(i, i + CANCEL_BATCH);
+    try {
+      await client().messages.cancel(batch);
+    } catch (err) {
+      console.warn(`[scheduler] could not cancel ${batch.length} QStash message(s)`, err);
+    }
   }
 }

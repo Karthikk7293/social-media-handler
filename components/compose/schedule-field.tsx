@@ -21,12 +21,15 @@ export function ScheduleField({
   value,
   onChange,
   scheduler,
+  canSetup,
   error,
   now,
 }: {
   value: string;
   onChange: (value: string) => void;
   scheduler: boolean;
+  /** The viewer can open Setup (admins); members get an explanation without key names or a link. */
+  canSetup: boolean;
   error: string | null;
   now: number;
 }) {
@@ -39,7 +42,12 @@ export function ScheduleField({
         <Label htmlFor="schedule-at">Publish at</Label>
         {!scheduler ? (
           <DemoBadge
-            reason={`Exact-minute publishing needs the Upstash QStash keys (QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY). Until then scheduled posts are saved and go out with the daily run, once a day at about ${dailyRunLocalTime()} your time.`}
+            href={canSetup ? "/setup#scheduler" : null}
+            reason={
+              canSetup
+                ? `Exact-minute publishing needs the Upstash QStash keys (QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY). Until then scheduled posts are saved and go out with the daily run, once a day at about ${dailyRunLocalTime()} your time.`
+                : `Scheduled posts are saved and go out with the daily run, once a day at about ${dailyRunLocalTime()} your time. Exact-minute publishing isn't turned on for this app yet.`
+            }
           />
         ) : null}
       </div>

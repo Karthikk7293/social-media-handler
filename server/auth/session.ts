@@ -11,6 +11,18 @@ import { SESSION_DAYS, cookieNames, signSession, verifySession, type SessionClai
 
 const secure = () => process.env.NODE_ENV === "production";
 
+type CookieJar = Awaited<ReturnType<typeof cookies>>;
+
+/**
+ * Deletes a cookie with the same attributes it was set with. A bare
+ * delete(name) omits Secure, and browsers ignore a `__Host-` cookie without
+ * it, so in production the cookie would quietly survive (sign-out would do
+ * nothing).
+ */
+export function clearCookie(jar: CookieJar, name: string): void {
+  jar.delete({ name, path: "/", secure: secure(), httpOnly: true, sameSite: "lax" });
+}
+
 export async function readSessionClaims(): Promise<SessionClaims | null> {
   const jar = await cookies();
   return verifySession(jar.get(cookieNames().session)?.value, config().authSecret);
@@ -28,12 +40,12 @@ export async function startSession(claims: SessionClaims): Promise<void> {
     maxAge: SESSION_DAYS * 86_400,
   });
   // A signed-in person is never also a demo visitor.
-  jar.delete(cookieNames().demo);
+  clearCookie(jar, cookieNames().demo);
 }
 
 export async function endSession(): Promise<void> {
   const jar = await cookies();
-  jar.delete(cookieNames().session);
+  clearCookie(jar, cookieNames().session);
 }
 
 /** "Try the demo": grants sample data only, so it needs no signature. */
@@ -49,5 +61,5 @@ export async function startDemo(): Promise<void> {
 
 export async function endDemo(): Promise<void> {
   const jar = await cookies();
-  jar.delete(cookieNames().demo);
+  clearCookie(jar, cookieNames().demo);
 }

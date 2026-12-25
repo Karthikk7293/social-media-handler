@@ -10,12 +10,9 @@
 import { DEMO_ACCOUNT_LIST, DEMO_ACCOUNTS, demoAccountById } from "./workspace.ts";
 import type { AccountId, MediaItem, Platform, PlatformResult, Post, PostStatus } from "../../lib/types.ts";
 import { PLATFORMS } from "../../lib/platforms/meta.ts";
+import { DEMO_MEDIA_PREFIX, isDemoMediaUrl } from "../../lib/media/demo.ts";
 
-export const DEMO_MEDIA_PREFIX = "demo:";
-
-export function isDemoMediaUrl(url: string): boolean {
-  return url.startsWith(DEMO_MEDIA_PREFIX);
-}
+export { DEMO_MEDIA_PREFIX, isDemoMediaUrl };
 
 function image(name: string, width = 1080, height = 1350): MediaItem {
   return { url: `${DEMO_MEDIA_PREFIX}${name}`, publicId: null, type: "image", width, height, bytes: null, durationSec: null, format: "jpg" };

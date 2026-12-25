@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CircleCheck, CircleDashed, ExternalLink } from "lucide-react";
+import { setupHref } from "@/lib/accounts-ui";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import type { Platform } from "@/lib/types";
 import { CopyButton } from "./copy-button";
@@ -16,7 +17,7 @@ function Code({ children }: { children: React.ReactNode }) {
   return <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.8em] break-all text-ink">{children}</code>;
 }
 
-/** What the owner has to do before a platform can be connected: env vars, redirect URI, console. */
+/** What the owner has to do before a platform can be connected: env vars, redirect URI, console. Only for people who may see the Setup page. */
 export function SetupSteps({
   platform,
   env,
@@ -75,7 +76,7 @@ export function SetupSteps({
       <li>
         <p>
           Every step, with costs and limits, is on the{" "}
-          <Link href="/settings" className="font-medium text-accent-text underline underline-offset-2">
+          <Link href={setupHref(platform)} className="font-medium text-accent-text underline underline-offset-2">
             Setup page
           </Link>
           .

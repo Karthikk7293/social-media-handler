@@ -20,7 +20,7 @@ interface SignupFormProps {
   honeypotName: string;
   /** False when this deployment has no database, so sign-ups aren't stored. */
   saving: boolean;
-  /** The open demo workspace, when sign-in is off and anyone can look around. */
+  /** Where to look around with sample data: /demo when the app is live, the open demo otherwise. */
   demoHref: string | null;
 }
 
@@ -93,10 +93,11 @@ function SignupDone({
       </div>
       <div className="mt-8 flex flex-col gap-2">
         {demoHref ? (
-          <Link href={demoHref} className={buttonClass("primary", "md", "h-11 w-full")}>
+          // A plain link: /demo sets a cookie, so it must only run when clicked, never on a <Link> prefetch.
+          <a href={demoHref} className={buttonClass("primary", "md", "h-11 w-full")}>
             Look around the demo workspace
             <ArrowRight className="size-4" aria-hidden />
-          </Link>
+          </a>
         ) : null}
         <Link href="/faq" className={buttonClass(demoHref ? "secondary" : "primary", "md", "h-11 w-full")}>
           Read the FAQ

@@ -23,6 +23,7 @@ import type { AccountId, ConnectedAccountView, Platform, PlatformMode, Workspace
 export const getWorkspaceMode = cache(async (): Promise<WorkspaceMode> => {
   const viewer = await getViewer();
   const storage = viewer?.kind === "user";
+  const isAdmin = viewer?.kind === "user" && viewer.role === "admin";
   let accounts: ConnectedAccountView[] = [];
   if (viewer?.kind === "user") {
     try {
@@ -33,7 +34,7 @@ export const getWorkspaceMode = cache(async (): Promise<WorkspaceMode> => {
   }
 
   const platforms = Object.fromEntries(
-    PLATFORMS.map((p) => [p, platformMode(p, storage, accounts.filter((a) => a.platform === p))]),
+    PLATFORMS.map((p) => [p, platformMode(p, storage, accounts.filter((a) => a.platform === p), isAdmin)]),
   ) as Record<Platform, PlatformMode>;
 
   return {
@@ -46,7 +47,7 @@ export const getWorkspaceMode = cache(async (): Promise<WorkspaceMode> => {
   };
 });
 
-function platformMode(platform: Platform, storage: boolean, accounts: ConnectedAccountView[]): PlatformMode {
+function platformMode(platform: Platform, storage: boolean, accounts: ConnectedAccountView[], isAdmin: boolean): PlatformMode {
   const name = PLATFORM_INFO[platform].name;
   const demo = (reason: string, state: PlatformMode["state"]): PlatformMode => ({
     platform,
@@ -66,7 +67,13 @@ function platformMode(platform: Platform, storage: boolean, accounts: ConnectedA
       "demo",
     );
   }
-  if (!flags.platformApp(platform)) return demo(`Demo data. Add the ${name} app keys, then connect an account.`, "needs-app-keys");
+  if (!flags.platformApp(platform)) {
+    // Only admins can add keys (Setup is admin-only), so members get a plain explanation instead of a task.
+    return demo(
+      isAdmin ? `Demo data. Add the ${name} app keys on the Setup page, then connect an account.` : `Demo data. ${name} isn't available on this server yet.`,
+      "needs-app-keys",
+    );
+  }
   if (accounts.length === 0) return demo(`Demo data. Connect a ${name} account on the Accounts page.`, "not-connected");
 
   if (platform === "x" && !config().xEnableReads) {

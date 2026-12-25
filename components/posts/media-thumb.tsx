@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- previews include local blob: URLs and arbitrary-size Cloudinary media; next/image can't load blob: URLs. */
 import { Film, Leaf } from "lucide-react";
-import { isDemoMediaUrl } from "@/server/demo/posts";
+import { isDemoMediaUrl } from "@/lib/media/demo";
 import type { MediaItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 

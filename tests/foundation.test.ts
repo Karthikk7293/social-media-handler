@@ -96,3 +96,11 @@ test("demo randomness is deterministic", () => {
     assert.ok(v >= 0 && v < 1);
   }
 });
+
+test("post-login redirects can't leave the site through tabs, newlines or backslashes", () => {
+  for (const evil of ["/\t/evil.com", "/\n/evil.com", "/\\evil.com", "//evil.com", "/%09/evil.com".replace("%09", "\t"), "https://evil.com", "/\r\n/evil.com"]) {
+    assert.equal(safeReturnTo(evil), "/dashboard", JSON.stringify(evil));
+  }
+  assert.equal(safeReturnTo("/posts?status=draft#top"), "/posts?status=draft#top");
+  assert.equal(safeReturnTo("/a/../inbox"), "/inbox");
+});

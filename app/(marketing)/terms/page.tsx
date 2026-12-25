@@ -61,13 +61,14 @@ export default function TermsPage() {
         <>
           <p>You must be at least 18 years old to use the service.</p>
           <p>
-            You sign in with Google, and only the email addresses the workspace owner has allowed can sign in. Keep your Google
-            account secure: you&apos;re responsible for what happens under your sign-in. Tell us straight away if you think someone
+            You sign in with Google. Sign-in is invite-only for now, so only invited email addresses can sign in, and each person
+            gets their own private workspace. Keep your Google account secure: you&apos;re responsible for what happens under your sign-in. Tell us straight away if you think someone
             has used it without your permission.
           </p>
           <p>
             Joining the early-access list doesn&apos;t create an account or give you access. Accounts open in stages, and
-            we&apos;ll email you when yours is ready.
+            we&apos;ll email you when yours is ready. You can delete your account and everything in your workspace at any time
+            under Settings in the app.
           </p>
         </>
       ),

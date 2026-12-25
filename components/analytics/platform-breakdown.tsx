@@ -27,11 +27,6 @@ export interface BreakdownGroup extends Entry {
   accounts: BreakdownAccount[];
 }
 
-/** Where to go to make a platform live. */
-export function demoBadgeHref(source: SourceInfo): string {
-  return source.state === "not-connected" ? "/accounts?connect=1" : "/settings";
-}
-
 function byValue<T extends { value: number | null }>(a: T, b: T): number {
   return (b.value ?? -1) - (a.value ?? -1);
 }
@@ -71,7 +66,7 @@ export function PlatformBreakdown({
           <span className="sr-only"> analytics</span>
         </Link>
       ),
-      extra: group.source.live ? null : <DemoBadge reason={group.source.reason} href={demoBadgeHref(group.source)} />,
+      extra: group.source.live ? null : <DemoBadge reason={group.source.reason} href={group.source.href} />,
       note:
         errors.length > 0 && single
           ? `Couldn't load live numbers: ${errors[0].error}`

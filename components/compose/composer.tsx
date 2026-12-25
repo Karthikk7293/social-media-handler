@@ -145,7 +145,8 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
     }
     if (result.demo) {
       const what = intent === "publish" ? "Nothing was posted." : intent === "schedule" ? "Nothing was scheduled." : "The draft wasn't stored.";
-      toast("Demo mode — not saved", { description: `${what} Add your keys on the Setup page to make it real.` });
+      const next = workspace.visitor ? "Sign in to post to your own accounts." : "Add your keys on the Setup page to make it real.";
+      toast("Demo mode — not saved", { description: `${what} ${next}` });
       return;
     }
     const data = result.data;
@@ -200,7 +201,7 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
       <div className="flex min-w-0 flex-col gap-6">
         <Card>
           <CardBody>
-            <AccountPicker platforms={platforms} selected={accountIds} onChange={setAccountIds} demo={workspace.demo} />
+            <AccountPicker platforms={platforms} selected={accountIds} onChange={setAccountIds} demo={workspace.demo} visitor={workspace.visitor} />
           </CardBody>
         </Card>
 
@@ -243,6 +244,8 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
               onMove={move}
               uploads={workspace.uploads}
               demo={workspace.demo}
+              visitor={workspace.visitor}
+              canSetup={workspace.canSetup}
               problems={attempted || media.length > 0 ? mediaProblems : []}
             />
           </CardBody>
@@ -262,7 +265,7 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
 
         <Card>
           <CardBody className="flex flex-col gap-5">
-            <ScheduleField value={scheduleLocal} onChange={setScheduleLocal} scheduler={workspace.scheduler} error={scheduleLocal ? scheduleIssue : null} now={now} />
+            <ScheduleField value={scheduleLocal} onChange={setScheduleLocal} scheduler={workspace.scheduler || workspace.visitor} canSetup={workspace.canSetup} error={scheduleLocal ? scheduleIssue : null} now={now} />
 
             <div ref={issuesRef} tabIndex={-1} aria-live="polite" className="focus-visible:outline-none">
               {generalIssues.length > 0 && (attempted || accountIds.length > 0) ? (

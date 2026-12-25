@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/server/auth/viewer";
+import { requireViewer } from "@/server/auth/viewer";
 import { displayAccounts, getWorkspaceMode } from "@/server/services/workspace-mode";
 import { loadPosts } from "@/server/services/posts";
 
@@ -26,7 +26,7 @@ const EMPTY: Record<PostFilter, { title: string; description: string }> = {
 };
 
 export default async function PostsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireUser();
+  const viewer = await requireViewer();
   const [mode, params] = await Promise.all([getWorkspaceMode(), searchParams]);
   const filter = parsePostFilter(params.status);
 
@@ -43,9 +43,11 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
         title="Posts"
         description="Everything you've written: what's scheduled, drafts, and how each post did on every platform."
         badge={
-          !mode.storage ? (
-            <DemoBadge reason="Sample posts. Nothing is saved until sign-in, MongoDB and the encryption key are added." />
-          ) : null
+          viewer.kind === "user" ? null : viewer.reason === "visitor" ? (
+            <DemoBadge href="/login" reason="Sample posts. Nothing is saved. Sign in to write your own." />
+          ) : (
+            <DemoBadge href="/setup#auth" reason="Sample posts. Nothing is saved until sign-in, MongoDB and the encryption key are added." />
+          )
         }
         actions={
           <ButtonLink href="/compose">

@@ -156,6 +156,9 @@ export function AddAccountButton({
   );
 }
 
+/** The pop-up's demo notice: it says why every Connect button is off. */
+const DEMO_NOTICE_ID = "add-account-demo";
+
 /** A plain left click: the browser navigates in this tab (not a new tab or window). */
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -183,16 +186,12 @@ function AddAccountContent({
     return () => window.removeEventListener("pageshow", reset);
   }, []);
 
-  const description = data.demo
-    ? "Instagram, Facebook Pages, YouTube and X, several accounts each. Connecting starts once the workspace is live."
-    : data.connected > 0
-      ? `${data.connected} ${data.connected === 1 ? "account" : "accounts"} connected. Add as many as you manage; each one syncs and can be removed on its own.`
-      : "Connect the Instagram, Facebook Pages, YouTube and X accounts you manage. You can add several per platform.";
+  const { notice } = data;
 
   return (
     <DialogContent
       title="Add an account"
-      description={description}
+      description={data.description}
       size="lg"
       sheet
       onCloseAutoFocus={onCloseAutoFocus}
@@ -206,20 +205,25 @@ function AddAccountContent({
       }}
     >
       <div ref={bodyRef}>
-        {data.demo ? (
-          <div id="add-account-demo" className="mb-4 flex items-start gap-3 rounded-lg border border-warn/50 bg-warn-soft p-3 text-sm text-ink">
+        {notice ? (
+          <div id={DEMO_NOTICE_ID} className="mb-4 flex items-start gap-3 rounded-lg border border-warn/50 bg-warn-soft p-3 text-sm text-ink">
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-ink" aria-hidden />
             <div className="min-w-0">
-              <p className="font-medium">This is the demo workspace, so connecting is off.</p>
-              <p className="mt-0.5 text-ink-2">Add sign-in, MongoDB and the encryption key, then connect your real accounts here.</p>
-              <Link
-                href="/settings"
-                data-autofocus
-                onClick={(event) => isPlainClick(event) && onNavigate()}
-                className="mt-2 inline-flex font-medium text-accent-text underline underline-offset-2"
-              >
-                Add your keys to go live
-              </Link>
+              <p className="font-medium">{notice.title}</p>
+              <p className="mt-0.5 text-ink-2">{notice.body}</p>
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                {notice.links.map((link, i) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    {...(i === 0 ? { "data-autofocus": true } : {})}
+                    onClick={(event) => isPlainClick(event) && onNavigate()}
+                    className="inline-flex font-medium text-accent-text underline underline-offset-2"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </p>
             </div>
           </div>
         ) : null}
@@ -229,6 +233,7 @@ function AddAccountContent({
             <PlatformRow
               key={option.platform}
               option={option}
+              disabledReasonId={notice ? DEMO_NOTICE_ID : null}
               autoFocus={!data.demo && i === data.options.findIndex((o) => o.action.kind !== "disabled")}
               leaving={leavingFor === option.platform}
               onLeave={() => setLeavingFor(option.platform)}
@@ -254,7 +259,7 @@ function StatusBadge({ option }: { option: AddAccountOption }) {
     case "demo":
       return <Badge tone="warn">Demo</Badge>;
     case "needs-app-keys":
-      return <Badge>Keys needed</Badge>;
+      return <Badge>{option.action.kind === "keys" ? "Keys needed" : "Not available yet"}</Badge>;
     case "not-connected":
       return <Badge>Not connected</Badge>;
     case "connected":
@@ -269,18 +274,22 @@ function StatusBadge({ option }: { option: AddAccountOption }) {
 
 function PlatformRow({
   option,
+  disabledReasonId,
   autoFocus,
   leaving,
   onLeave,
   onNavigate,
 }: {
   option: AddAccountOption;
+  /** The element that explains a disabled action, when it's the pop-up's notice rather than the row's own note. */
+  disabledReasonId: string | null;
   autoFocus: boolean;
   leaving: boolean;
   onLeave: () => void;
   onNavigate: () => void;
 }) {
   const headingId = `add-account-${option.platform}`;
+  const noteId = `add-account-${option.platform}-note`;
   const { action } = option;
   const focusProps = autoFocus ? { "data-autofocus": true } : {};
 
@@ -297,7 +306,7 @@ function PlatformRow({
   switch (action.kind) {
     case "disabled":
       actions = (
-        <Button variant="secondary" size="sm" disabled aria-describedby="add-account-demo">
+        <Button variant="secondary" size="sm" disabled aria-describedby={disabledReasonId ?? (option.note ? noteId : undefined)}>
           <Plug className="size-3.5" aria-hidden />
           {action.label}
         </Button>
@@ -382,7 +391,11 @@ function PlatformRow({
           ))}
         </ul>
         <p className="mt-2 text-xs text-ink-2">{option.requirement}</p>
-        {option.note ? <p className="mt-1 text-xs text-ink-2">{option.note}</p> : null}
+        {option.note ? (
+          <p id={noteId} className="mt-1 text-xs text-ink-2">
+            {option.note}
+          </p>
+        ) : null}
       </div>
       <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-3 sm:row-start-1 sm:justify-end">{actions}</div>
     </li>

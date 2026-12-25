@@ -1,3 +1,4 @@
+import { can } from "@/server/auth/access";
 import type { Metadata } from "next";
 import { FileQuestion } from "lucide-react";
 import { Composer } from "@/components/compose/composer";
@@ -7,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/server/auth/viewer";
+import { requireViewer } from "@/server/auth/viewer";
 import { getWorkspaceMode } from "@/server/services/workspace-mode";
 import { PLATFORMS } from "@/lib/platforms/meta";
 import { parseDayParam } from "@/lib/posts/calendar";
@@ -26,15 +27,22 @@ function first(value: string | string[] | undefined): string | null {
 }
 
 export default async function ComposePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireUser();
+  const viewer = await requireViewer();
   const [mode, params] = await Promise.all([getWorkspaceMode(), searchParams]);
   const id = first(params.id);
   const date = parseDayParam(first(params.date));
-  const demo = !mode.storage;
+  const demo = viewer.kind === "demo";
+  // A signed-out visitor trying the demo of a live app: invite them to sign in, not to add keys.
+  const visitor = viewer.kind === "demo" && viewer.reason === "visitor";
 
   const { post } = id ? await loadPost(id) : { post: null };
-  const badge = demo ? (
-    <DemoBadge reason="Demo workspace: posts aren't saved or published. Add sign-in, MongoDB and the encryption key to go live." />
+  const badge = visitor ? (
+    <DemoBadge href="/login" reason="Sample workspace: posts aren't saved or published. Sign in to post to your own accounts." />
+  ) : demo ? (
+    <DemoBadge
+      href="/setup#auth"
+      reason="Demo workspace: posts aren't saved or published. Add sign-in, MongoDB and the encryption key to go live."
+    />
   ) : null;
 
   if (id && !post) {
@@ -92,7 +100,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         key={post?.id ?? `new-${date ?? ""}`}
         initial={initial}
         platforms={platforms}
-        workspace={{ demo, uploads: mode.storage && mode.media, scheduler: mode.scheduler }}
+        workspace={{ demo, visitor, uploads: !demo && mode.media, scheduler: mode.scheduler, canSetup: can(viewer, "setup:view") }}
       />
     </>
   );

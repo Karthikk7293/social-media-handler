@@ -158,6 +158,12 @@ export async function markAccountError(scope: WorkspaceScope, accountId: Account
   );
 }
 
+/** Whether the account is still connected in the workspace (cheap; no tokens read). */
+export async function accountExists(scope: WorkspaceScope, accountId: AccountId): Promise<boolean> {
+  const n = await (await accounts()).countDocuments({ _id: docId(scope, accountId), workspaceId: scope.workspaceId }, { limit: 1 });
+  return n > 0;
+}
+
 /** Removes the account, its tokens and its stored analytics history. */
 export async function disconnectAccount(scope: WorkspaceScope, accountId: AccountId): Promise<void> {
   await (await accounts()).deleteOne({ _id: docId(scope, accountId), workspaceId: scope.workspaceId });

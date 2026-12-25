@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import type { MetricTotals, PeriodSummary } from "@/lib/analytics/aggregate";
 import { getReport, type AccountSeries } from "@/server/services/analytics";
+import { requireViewer } from "@/server/auth/viewer";
 import { formatDayLong, formatNumber, formatPercent } from "@/lib/format";
 import { isPlatform, PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";
@@ -17,7 +18,6 @@ import { Delta } from "@/components/analytics/delta";
 import { AnalyticsFilters } from "@/components/analytics/filters";
 import { formatSigned, hrefWith } from "@/components/analytics/format";
 import { PrintButton } from "@/components/analytics/print-button";
-import { demoBadgeHref } from "@/components/analytics/platform-breakdown";
 import { formatPeriod } from "@/components/analytics/range-picker";
 import { SegmentedLinks } from "@/components/analytics/segmented-links";
 
@@ -60,7 +60,7 @@ function AccountCell({ series }: { series: AccountSeries }) {
       <span className="flex min-w-0 flex-col">
         <span className="flex flex-wrap items-center gap-1.5">
           {account.name}
-          {source.live ? null : <DemoBadge reason={source.reason} href={demoBadgeHref(source)} />}
+          {source.live ? null : <DemoBadge reason={source.reason} href={source.href} />}
         </span>
         <span className="text-xs text-ink-2">{[PLATFORM_INFO[account.platform].name, handleText(account.handle)].filter(Boolean).join(" · ")}</span>
       </span>
@@ -69,6 +69,7 @@ function AccountCell({ series }: { series: AccountSeries }) {
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireViewer();
   const sp = await searchParams;
   const range = parseRange(sp.range);
   const platformParam = first(sp.platform);
@@ -83,11 +84,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       ? "All accounts"
       : `All ${PLATFORM_INFO[scope].name} accounts`;
   const demoSources = report.groups.filter((g) => !g.source.live).map((g) => g.source);
+  // One reason (and link) when every demo platform has the same one; otherwise the general next step.
+  const oneReason = demoSources.length > 0 && new Set(demoSources.map((s) => s.reason)).size === 1;
   const mixBadge =
     report.mix === "demo" ? (
       <DemoBadge
-        reason={demoSources.length === 1 || new Set(demoSources.map((s) => s.reason)).size === 1 ? demoSources[0].reason : "Demo data. Connect your accounts to report real numbers."}
-        href={demoSources[0] ? demoBadgeHref(demoSources[0]) : "/settings"}
+        reason={oneReason ? demoSources[0].reason : "Demo data. Connect your accounts to report real numbers."}
+        href={oneReason ? demoSources[0].href : "/accounts?connect=1"}
       />
     ) : report.mix === "mixed" ? (
       <Badge tone="warn">Live + demo</Badge>

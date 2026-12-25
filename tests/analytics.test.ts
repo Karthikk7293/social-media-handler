@@ -6,6 +6,7 @@ import {
   compareTotals,
   csvCell,
   dataMix,
+  demoFixHref,
   fillDays,
   rankTopPosts,
   reportCsv,
@@ -16,6 +17,7 @@ import {
   toDayPoints,
   type DayPoint,
 } from "../lib/analytics/aggregate.ts";
+import { settleWithLimit } from "../lib/analytics/settle.ts";
 import { DEMO_HISTORY_DAYS, demoDailyMetrics, demoSeries, demoTopPosts, demoWindow } from "../server/demo/analytics.ts";
 import { DEMO_ACCOUNT_LIST, DEMO_ACCOUNTS } from "../server/demo/workspace.ts";
 import { addDays, daysBetween } from "../lib/range.ts";
@@ -274,6 +276,16 @@ test("csv cells defuse spreadsheet formulas but keep numbers numeric", () => {
   assert.equal(csvCell("a=b"), "a=b");
 });
 
+test("csv cells also defuse a leading line break and full-width formula signs", () => {
+  assert.equal(csvCell("\r=1"), `"'\r=1"`);
+  assert.equal(csvCell("\n=1"), `"'\n=1"`);
+  assert.equal(csvCell("\uFF1DSUM(A1)"), "'\uFF1DSUM(A1)");
+  assert.equal(csvCell("\uFF0B1"), "'\uFF0B1");
+  assert.equal(csvCell("\uFF0D1"), "'\uFF0D1");
+  assert.equal(csvCell("\uFF20cmd"), "'\uFF20cmd");
+  assert.equal(csvCell("Leaf \uFF1D Lab"), "Leaf \uFF1D Lab");
+});
+
 test("toCsv joins rows with CRLF and ends with a newline", () => {
   assert.equal(
     toCsv([
@@ -320,5 +332,49 @@ test("report file names say what's in them and when numbers are demo", () => {
   assert.equal(
     reportFilename("instagram", period, true, "Leaf Lab: Workshops!"),
     "social-report-instagram-leaf-lab-workshops-2026-11-23-to-2026-12-22-demo.csv",
+  );
+});
+
+/* ---------- Demo badge links ---------- */
+
+test("demo badges send each viewer to their next step", () => {
+  // Not connected yet: connect an account, whoever you are.
+  assert.equal(demoFixHref("instagram", "not-connected", false), "/accounts?connect=1");
+  assert.equal(demoFixHref("instagram", "not-connected", true), "/accounts?connect=1");
+  // The app isn't set up: everyone may open Setup. The app is live and this is a demo visitor: sign in.
+  assert.equal(demoFixHref("facebook", "demo", true), "/setup");
+  assert.equal(demoFixHref("facebook", "demo", false), "/login");
+  // Missing keys (or X reads switched off): admins go to that platform on Setup, members to Accounts.
+  assert.equal(demoFixHref("youtube", "needs-app-keys", true), "/setup#youtube");
+  assert.equal(demoFixHref("youtube", "needs-app-keys", false), "/accounts");
+  assert.equal(demoFixHref("x", "connected", true), "/setup#x");
+  assert.equal(demoFixHref("x", "connected", false), "/accounts");
+  for (const state of ["demo", "needs-app-keys", "not-connected", "connected"] as const) {
+    assert.ok(!demoFixHref("x", state, true).startsWith("/settings"), "Setup moved from /settings to /setup");
+  }
+});
+
+/* ---------- Background job pool ---------- */
+
+test("settleWithLimit keeps input order, captures failures and caps concurrency", async () => {
+  let running = 0;
+  let peak = 0;
+  const results = await settleWithLimit([30, 5, 20, 1, 10, 2], 2, async (ms, i) => {
+    running++;
+    peak = Math.max(peak, running);
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    running--;
+    if (i === 3) throw new Error("boom");
+    return ms * 2;
+  });
+  assert.equal(peak, 2);
+  assert.deepEqual(
+    results.map((r) => (r.status === "fulfilled" ? r.value : (r.reason as Error).message)),
+    [60, 10, 40, "boom", 20, 4],
+  );
+  assert.deepEqual(await settleWithLimit([], 4, async () => 1), []);
+  assert.deepEqual(
+    (await settleWithLimit([1, 2], 0, async (n) => n)).map((r) => r.status),
+    ["fulfilled", "fulfilled"],
   );
 });

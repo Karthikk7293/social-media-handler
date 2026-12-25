@@ -4,16 +4,16 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, LogOut, Menu, X } from "lucide-react";
+import { LoaderCircle, LogIn, LogOut, Menu, X } from "lucide-react";
+import { leaveDemoAction, signOutAction } from "@/app/actions/auth";
 import { AddAccountButton } from "@/components/accounts/add-account-dialog";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
-import { NAV_SECTIONS, isActive } from "./nav";
+import { isActive, navFor, type NavSection, type ShellAccess, type ShellViewer } from "./nav";
 
 interface SidebarProps {
-  live: boolean;
-  userEmail: string | null;
-  signOut: (() => Promise<void>) | null;
+  viewer: ShellViewer;
+  access: ShellAccess;
 }
 
 /**
@@ -31,10 +31,10 @@ function PendingHint() {
   );
 }
 
-function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+function NavList({ sections, pathname, onNavigate }: { sections: NavSection[]; pathname: string; onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-5">
-      {NAV_SECTIONS.map((section, i) => (
+      {sections.map((section, i) => (
         <div key={section.title ?? i}>
           {section.title ? (
             <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{section.title}</p>
@@ -68,23 +68,70 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
   );
 }
 
-function Footer({ live, userEmail, signOut }: SidebarProps) {
+function Avatar({ name, email, picture }: { name: string | null; email: string; picture: string | null }) {
+  if (picture) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a Google profile photo; next/image would need its host listed for one tiny image.
+      <img src={picture} alt="" referrerPolicy="no-referrer" className="size-7 shrink-0 rounded-full bg-surface-2 object-cover" />
+    );
+  }
+  return (
+    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-text uppercase">
+      {(name?.trim() || email).charAt(0)}
+    </span>
+  );
+}
+
+const footerButton = "inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line px-2 text-xs font-medium text-ink-2 hover:bg-surface-2 hover:text-ink";
+
+function Footer({ viewer }: { viewer: ShellViewer }) {
+  if (viewer.kind === "user") {
+    return (
+      <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+        <form action={signOutAction} className="flex items-center gap-2.5 px-3">
+          <Avatar name={viewer.name} email={viewer.email} picture={viewer.picture} />
+          <span className="min-w-0 flex-1">
+            {viewer.name ? <span className="block truncate text-xs font-medium text-ink">{viewer.name}</span> : null}
+            <span className="block truncate text-xs text-ink-2" title={viewer.email}>
+              {viewer.email}
+            </span>
+          </span>
+          <button type="submit" className="rounded-md p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label="Sign out" title="Sign out">
+            <LogOut className="size-4" aria-hidden />
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  if (viewer.reason === "visitor") {
+    return (
+      <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+        <div className="flex items-center gap-2 px-3 text-xs text-ink-2">
+          <span aria-hidden className="size-2 rounded-full bg-warn" />
+          You&apos;re viewing the demo
+        </div>
+        <div className="flex gap-2 px-3">
+          <Link href="/login" className={footerButton}>
+            <LogIn className="size-3.5" aria-hidden />
+            Sign in
+          </Link>
+          <form action={leaveDemoAction} className="flex flex-1">
+            <button type="submit" className={footerButton}>
+              Leave demo
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
       <div className="flex items-center gap-2 px-3 text-xs text-ink-2">
-        <span aria-hidden className={cn("size-2 rounded-full", live ? "bg-good" : "bg-warn")} />
-        {live ? "Live workspace" : "Demo workspace"}
+        <span aria-hidden className="size-2 rounded-full bg-warn" />
+        Demo workspace
       </div>
-      {userEmail && signOut ? (
-        <form action={signOut} className="flex items-center justify-between gap-2 px-3">
-          <span className="truncate text-xs text-ink-2" title={userEmail}>
-            {userEmail}
-          </span>
-          <button type="submit" className="rounded-md p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label="Sign out" title="Sign out">
-            <LogOut className="size-4" />
-          </button>
-        </form>
-      ) : null}
     </div>
   );
 }
@@ -92,8 +139,9 @@ function Footer({ live, userEmail, signOut }: SidebarProps) {
 /** The `lg` breakpoint, where the desktop sidebar takes over from the menu. */
 const DESKTOP = "(min-width: 64rem)";
 
-export function Sidebar(props: SidebarProps) {
+export function Sidebar({ viewer, access }: SidebarProps) {
   const pathname = usePathname();
+  const sections = navFor(access);
   // The menu is open on the page it was opened on, so any navigation closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn !== null && openOn === pathname;
@@ -122,8 +170,8 @@ export function Sidebar(props: SidebarProps) {
           <Logo />
         </Link>
         <AddAccountButton className="w-full" />
-        <NavList pathname={pathname} />
-        <Footer {...props} />
+        <NavList sections={sections} pathname={pathname} />
+        <Footer viewer={viewer} />
       </aside>
 
       {/* Mobile: top bar, and the menu as a modal drawer (focus trap, Esc, scroll lock from Radix). */}
@@ -165,8 +213,8 @@ export function Sidebar(props: SidebarProps) {
                 close();
               }}
             />
-            <NavList pathname={pathname} onNavigate={close} />
-            <Footer {...props} />
+            <NavList sections={sections} pathname={pathname} onNavigate={close} />
+            <Footer viewer={viewer} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

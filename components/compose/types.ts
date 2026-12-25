@@ -23,10 +23,17 @@ export interface ComposerPlatform {
 export interface ComposerWorkspace {
   /** Nothing is saved (demo workspace). */
   demo: boolean;
+  /**
+   * A signed-out visitor trying the demo of a live app: the copy invites
+   * them to sign in, instead of telling them to add keys.
+   */
+  visitor: boolean;
   /** Uploads go to Cloudinary (live workspace with Cloudinary keys). */
   uploads: boolean;
   /** QStash is set up: scheduled posts go out at the exact minute. */
   scheduler: boolean;
+  /** The viewer can open the Setup page (admins, or anyone before the app is configured). */
+  canSetup: boolean;
 }
 
 /** What the composer starts from. `id` is null for a new post (or a copy of a published one). */

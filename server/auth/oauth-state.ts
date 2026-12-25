@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { config } from "../env";
+import { clearCookie } from "./session";
 import { cookieNames, signOAuthState, verifyOAuthState, type OAuthStatePayload } from "./token";
 
 /**
@@ -51,7 +52,7 @@ export async function beginOAuth(purpose: string, opts: { pkce?: boolean; return
 export async function finishOAuth(purpose: string, returnedState: string | null): Promise<OAuthStatePayload | null> {
   const jar = await cookies();
   const payload = await verifyOAuthState(jar.get(cookieNames().oauth)?.value, secret());
-  jar.delete(cookieNames().oauth);
+  clearCookie(jar, cookieNames().oauth);
   if (!payload || !returnedState || payload.purpose !== purpose || payload.state !== returnedState) return null;
   return payload;
 }

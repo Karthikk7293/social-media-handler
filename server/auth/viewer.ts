@@ -114,17 +114,3 @@ export async function authorize(permission: Permission = "workspace:read"): Prom
   if (!can(viewer, permission)) throw new ForbiddenError();
   return { viewer, user: viewer, scope: scopeOf(viewer), demo: false };
 }
-
-/* ---------- Kept for the pages that still use the old names; prefer the functions above ---------- */
-
-/** @deprecated Use requireViewer(). Returns the user, or null for a demo viewer. */
-export async function requireUser(): Promise<UserViewer | null> {
-  const viewer = await requireViewer();
-  return viewer.kind === "user" ? viewer : null;
-}
-
-/** @deprecated Use getViewer(). The signed-in user, or null. */
-export async function getSessionUser(): Promise<UserViewer | null> {
-  const viewer = await getViewer();
-  return viewer?.kind === "user" ? viewer : null;
-}

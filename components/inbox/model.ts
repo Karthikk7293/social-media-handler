@@ -3,7 +3,7 @@
  * Pure.
  */
 import { AtSign, Mail, MessageSquare, type LucideIcon } from "lucide-react";
-import type { InboxPlatformStatus } from "@/lib/inbox/filter";
+import { summaryFixHref, type InboxFixHref, type InboxPlatformStatus } from "@/lib/inbox/filter";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import type { InboxKind, InboxReply, InboxItem, Platform } from "@/lib/types";
 
@@ -63,11 +63,11 @@ export function displayHandle(platform: Platform, handle: string | null): string
 const listFormat = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 
 function stripDemoPrefix(reason: string): string {
-  return reason.replace(/^Demo (data|numbers)\.\s*/i, "").trim();
+  return reason.replace(/^(Demo (data|numbers)|Sample data)\.\s*/i, "").trim();
 }
 
 /** One sentence for the header's Demo badge: which platforms are demo and what makes them live. */
-export function demoSummary(statuses: readonly InboxPlatformStatus[]): { reason: string; href: string } | null {
+export function demoSummary(statuses: readonly InboxPlatformStatus[]): { reason: string; href: InboxFixHref } | null {
   const demo = statuses.filter((s) => !s.live);
   if (demo.length === 0) return null;
   const who =
@@ -77,7 +77,7 @@ export function demoSummary(statuses: readonly InboxPlatformStatus[]): { reason:
   const reasons = [...new Set(demo.map((s) => stripDemoPrefix(s.reason)).filter(Boolean))];
   return {
     reason: [who, ...reasons].join(" "),
-    href: demo.every((s) => s.fixHref === "/accounts") ? "/accounts" : "/settings",
+    href: summaryFixHref(demo),
   };
 }
 

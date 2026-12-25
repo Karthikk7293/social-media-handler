@@ -30,6 +30,69 @@ export function platformOfId(id: string): Platform | null {
   return parseInboxId(id)?.platform ?? null;
 }
 
+/* ---------- Ownership (which ids a workspace may act on) ---------- */
+
+/**
+ * The ids (once each, in order) that can belong to one of `accountIds`.
+ * An item id carries its platform, not its account, so this keeps the ids
+ * whose platform has one of the accounts and drops the rest: an id of a
+ * platform the workspace hasn't connected, or that isn't an inbox id.
+ */
+export function idsOnAccounts(ids: readonly string[], accountIds: readonly AccountId[]): string[] {
+  const platforms = new Set(accountIds.map(platformOfId).filter((p) => p !== null));
+  const kept: string[] = [];
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const platform = platformOfId(id);
+    if (platform !== null && platforms.has(platform)) kept.push(id);
+  }
+  return kept;
+}
+
+/**
+ * A reply to `itemId` may go out from `accountId`: the account is one of
+ * `accountIds` (the workspace's live accounts) and on the item's platform.
+ */
+export function mayReplyFrom(itemId: string, accountId: string, accountIds: readonly AccountId[]): boolean {
+  const platform = platformOfId(itemId);
+  return platform !== null && platformOfId(accountId) === platform && accountIds.includes(accountId);
+}
+
+/* ---------- Where a Demo badge or an error links to ---------- */
+
+/** Sign-in for a visitor trying the demo, back to the inbox afterwards. */
+export const SIGN_IN_TO_INBOX = "/login?next=%2Finbox";
+
+export type InboxFixHref = "/accounts" | "/setup" | typeof SIGN_IN_TO_INBOX;
+
+/** Who is looking, as far as links go. */
+export type InboxLinkViewer = { kind: "user"; admin: boolean } | { kind: "demo"; reason: "setup" | "visitor" };
+
+/**
+ * Where to go to make a platform live:
+ * - a visitor trying the demo: sign in (their own inbox is behind it);
+ * - the app isn't set up yet: the Setup page;
+ * - a signed-in user: Accounts, except that missing app keys are fixed on
+ *   Setup, which only admins can open (members go to Accounts, which says
+ *   what's available).
+ */
+export function inboxFixHref(state: PlatformState, viewer: InboxLinkViewer): InboxFixHref {
+  if (viewer.kind === "demo") return viewer.reason === "visitor" ? SIGN_IN_TO_INBOX : "/setup";
+  return state === "needs-app-keys" && viewer.admin ? "/setup" : "/accounts";
+}
+
+/**
+ * One link for the header's Demo badge: the shared one when every demo
+ * platform agrees, otherwise the one that isn't Accounts (signing in or
+ * Setup unblocks more than connecting one account does).
+ */
+export function summaryFixHref(statuses: readonly Pick<InboxPlatformStatus, "live" | "fixHref">[]): InboxFixHref {
+  const hrefs = [...new Set(statuses.filter((s) => !s.live).map((s) => s.fixHref))];
+  return hrefs.find((h) => h !== "/accounts") ?? hrefs[0] ?? "/accounts";
+}
+
 /* ---------- Per-platform status (shared by the service and the UI) ---------- */
 
 /** An account the inbox shows items for: a connected one when the platform is live, a demo one otherwise. */
@@ -52,8 +115,8 @@ export interface InboxPlatformStatus {
   state: PlatformState;
   /** Why the platform shows demo items; empty when live. */
   reason: string;
-  /** Where to fix the demo reason or an account's error. */
-  fixHref: "/accounts" | "/settings";
+  /** Where to go to fix the demo reason (inboxFixHref). */
+  fixHref: InboxFixHref;
   /** The accounts whose items are shown, in display order. */
   accounts: InboxAccount[];
 }

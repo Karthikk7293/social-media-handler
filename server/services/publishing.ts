@@ -1,19 +1,36 @@
 import "server-only";
+import { trustedScope, type WorkspaceScope } from "../db/scope";
 import { listConnectedAccounts, platformOf } from "../repositories/accounts";
-import { postsCollection, type PostDoc } from "../repositories/posts";
+import { recordAudit } from "../repositories/audit";
+import {
+  claimPostForPublishing,
+  failStuckPostsForJobs,
+  findDuePostsForJobs,
+  finishPublishing,
+  getPostForJob,
+  postExists,
+  savePublishResults,
+  setQstashMessageId,
+  toPost,
+  type PostDoc,
+} from "../repositories/posts";
 import { flags } from "../env";
 import { PLATFORM_INFO } from "../../lib/platforms/meta";
 import { withAccount } from "../platforms/run";
 import type { AccountId, Platform, PlatformResult, Post, PostStatus } from "../../lib/types";
 import { formatOf } from "../../lib/posts/formats";
-import { toPost } from "../repositories/posts";
 import { effectiveText } from "../../lib/posts/validate";
+import { schedulePublish } from "./scheduler";
 
 /**
- * The publish pipeline. Three callers:
- * - /api/publish, when a QStash message arrives at the scheduled minute;
- * - the daily cron (publishDuePosts), the fallback when QStash isn't set up;
- * - the "Publish now" and "Retry" actions.
+ * The publish pipeline. Three callers, each with the workspace scope the
+ * post must belong to:
+ * - /api/publish, when a QStash message arrives at the scheduled minute
+ *   (deliverPublishMessage: the scope comes from the stored post);
+ * - the daily cron (publishDuePosts), the fallback when QStash isn't set
+ *   up: every workspace, each post in its own stored scope;
+ * - the "Publish now" and "Retry" actions: the signed-in user's scope, so
+ *   a post id from another workspace finds nothing.
  *
  * A post goes out once per target account (several accounts per platform
  * are allowed; each gets its platform's text/title/privacy and format: a
@@ -37,6 +54,8 @@ const STUCK_AFTER_MS = 15 * 60_000;
  */
 const DUE_BATCH = 25;
 const DUE_TIME_BUDGET_MS = 200_000;
+/** A QStash message may arrive this early and still count as on time. */
+const EARLY_GRACE_MS = 60_000;
 
 function errorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
@@ -51,61 +70,67 @@ export function overallStatus(accountIds: readonly AccountId[], results: Post["r
   return succeeded === accountIds.length ? "published" : "partial";
 }
 
+export interface PublishOptions {
+  /** Also claims failed and partial posts (the Retry button). */
+  retry?: boolean;
+  /** The user who clicked Publish now / Retry, for the audit log. Null for QStash and the cron. */
+  by?: string | null;
+}
+
 /**
- * Publishes one post to each of its target accounts.
- * `retry` also claims failed and partial posts (the Retry button).
+ * Publishes one post of the workspace in `scope` to each of its target
+ * accounts. A post in another workspace is "not-found".
  */
-export async function publishPost(postId: string, options: { retry?: boolean } = {}): Promise<PublishOutcome> {
+export async function publishPost(scope: WorkspaceScope, postId: string, options: PublishOptions = {}): Promise<PublishOutcome> {
   if (!flags.storage()) return { status: "skipped", reason: "storage-off" };
-  const posts = await postsCollection();
 
   const claimable: PostStatus[] = options.retry ? ["draft", "scheduled", "failed", "partial"] : ["draft", "scheduled"];
-  const claimed = await posts.findOneAndUpdate(
-    { _id: postId, status: { $in: claimable } },
-    { $set: { status: "publishing", updatedAt: new Date(), qstashMessageId: null } },
-    { returnDocument: "after" },
-  );
+  const claimed = await claimPostForPublishing(scope, postId, claimable);
   if (!claimed) {
-    const exists = await posts.countDocuments({ _id: postId }, { limit: 1 });
-    return { status: "skipped", reason: exists ? "not-claimable" : "not-found" };
+    return { status: "skipped", reason: (await postExists(scope, postId)) ? "not-claimable" : "not-found" };
   }
 
   const accountIds = claimed.accountIds ?? [];
-  const names = new Map((await listConnectedAccounts()).map((a) => [a.id, a.name]));
+  const names = new Map((await listConnectedAccounts(scope)).map((a) => [a.id, a.name]));
   const results: Post["results"] = { ...(claimed.results ?? {}) };
   for (const accountId of accountIds) {
     // Already out on this account (a retry after a partial publish): don't post it twice.
     if (results[accountId]?.status === "published") continue;
 
-    results[accountId] = await publishToAccount(claimed, accountId, names.get(accountId) ?? results[accountId]?.accountName ?? accountId);
-    // The whole map is written each time (AccountIds aren't safe as dotted update paths).
-    await posts.updateOne({ _id: postId }, { $set: { results, updatedAt: new Date() } });
+    results[accountId] = await publishToAccount(
+      scope,
+      claimed,
+      accountId,
+      names.get(accountId) ?? results[accountId]?.accountName ?? accountId,
+    );
+    await savePublishResults(scope, postId, results);
   }
 
   const status = overallStatus(accountIds, results);
-  const finishedAt = new Date();
-  const final = await posts.findOneAndUpdate(
-    { _id: postId },
-    {
-      $set: {
-        status,
-        results,
-        publishedAt: status !== "failed" ? (claimed.publishedAt ?? finishedAt) : claimed.publishedAt,
-        updatedAt: finishedAt,
-      },
-    },
-    { returnDocument: "after" },
+  const final = await finishPublishing(scope, postId, {
+    status,
+    results,
+    publishedAt: status !== "failed" ? (claimed.publishedAt ?? new Date()) : claimed.publishedAt,
+  });
+
+  // Who, which workspace, the outcome and where; never the post's text.
+  const platforms = [...new Set(accountIds.map((id) => platformOf(id)).filter((p): p is Platform => p !== null))];
+  await recordAudit(
+    "post.publish",
+    { userId: options.by ?? null, workspaceId: scope.workspaceId },
+    `${status} on ${platforms.join(", ") || "no platform"} (post ${postId})`,
   );
+
   if (!final) return { status: "skipped", reason: "not-found" };
   return { status, post: toPost(final) };
 }
 
-async function publishToAccount(post: PostDoc, accountId: AccountId, accountName: string): Promise<PlatformResult> {
+async function publishToAccount(scope: WorkspaceScope, post: PostDoc, accountId: AccountId, accountName: string): Promise<PlatformResult> {
   const platform: Platform = platformOf(accountId) ?? post.platforms[0] ?? "instagram";
   const override = post.overrides?.[platform] ?? {};
   const base = { platform, accountName };
   try {
-    const output = await withAccount(accountId, (account, adapter) =>
+    const output = await withAccount(scope, accountId, (account, adapter) =>
       adapter.publish(account, {
         text: effectiveText(post, platform),
         title: PLATFORM_INFO[platform].titleLimit !== null ? override.title?.trim() : undefined,
@@ -128,47 +153,74 @@ async function publishToAccount(post: PostDoc, accountId: AccountId, accountName
   }
 }
 
-/**
- * Posts left in "publishing" by a run that died (timeout, crash) are marked
- * failed rather than re-sent: some platforms may already have the post, and
- * the saved per-platform results say which. Retry then sends the rest.
- */
-async function failStuckPosts(now: Date): Promise<number> {
-  const res = await (await postsCollection()).updateMany(
-    { status: "publishing", updatedAt: { $lt: new Date(now.getTime() - STUCK_AFTER_MS) } },
-    { $set: { status: "failed", updatedAt: now } },
-  );
-  return res.modifiedCount;
-}
+/* ---------- QStash (/api/publish) ---------- */
+
+/** What /api/publish answers QStash with. Every outcome is final (200); only a thrown error asks for a retry. */
+export type DeliveryOutcome =
+  | { skipped: string }
+  | { relayed: true }
+  | { status: "published" | "partial" | "failed" };
 
 /**
- * Publishes every scheduled post whose time has passed. The daily cron calls
- * this; it is the fallback when QStash isn't configured and a safety net
- * when it is. Sequential, capped per run.
+ * Handles one QStash message `{ postId, at }`. The workspace comes from the
+ * stored post, never from the message. A post that's gone, already handled
+ * or rescheduled since the message was queued is skipped. A post more than
+ * QStash's maximum delay away gets the next relay hop instead.
+ * Throws only on transient failures (database, QStash), so QStash retries.
+ */
+export async function deliverPublishMessage(message: { postId: string; at: string }, now: Date = new Date()): Promise<DeliveryOutcome> {
+  if (!flags.storage()) return { skipped: "storage-off" };
+
+  const post = await getPostForJob(message.postId);
+  if (!post) return { skipped: "not-found" };
+  const scope = trustedScope(post.workspaceId);
+  if (post.status !== "scheduled") return { skipped: `status-${post.status}` };
+  const at = new Date(message.at);
+  if (!post.scheduledAt || Number.isNaN(at.getTime()) || post.scheduledAt.getTime() !== at.getTime()) {
+    // Rescheduled since this message was queued; the newer message handles it.
+    return { skipped: "stale" };
+  }
+
+  if (post.scheduledAt.getTime() > now.getTime() + EARLY_GRACE_MS) {
+    // A relay hop (the post is more than QStash's max delay away): queue the next one.
+    const messageId = await schedulePublish(post._id, post.scheduledAt, now);
+    await setQstashMessageId(scope, post._id, messageId);
+    return { relayed: true };
+  }
+
+  const outcome = await publishPost(scope, post._id);
+  return outcome.status === "skipped" ? { skipped: outcome.reason } : { status: outcome.status };
+}
+
+/* ---------- The daily cron ---------- */
+
+/**
+ * Publishes every scheduled post whose time has passed, in every workspace.
+ * The daily cron calls this; it is the fallback when QStash isn't
+ * configured and a safety net when it is. Sequential, capped per run.
+ *
+ * Posts left in "publishing" by a run that died (timeout, crash) are marked
+ * failed first rather than re-sent: some platforms may already have the
+ * post, and the saved per-account results say which. Retry sends the rest.
  */
 export async function publishDuePosts(now: Date = new Date()): Promise<{ published: number; failed: number }> {
   if (!flags.storage()) return { published: 0, failed: 0 };
 
-  await failStuckPosts(now);
-
-  const due = await (await postsCollection())
-    .find({ status: "scheduled", scheduledAt: { $lte: now } }, { projection: { _id: 1 } })
-    .sort({ scheduledAt: 1 })
-    .limit(DUE_BATCH)
-    .toArray();
+  await failStuckPostsForJobs(new Date(now.getTime() - STUCK_AFTER_MS), now);
+  const due = await findDuePostsForJobs(now, DUE_BATCH);
 
   const started = Date.now();
   let published = 0;
   let failed = 0;
-  for (const { _id } of due) {
+  for (const { scope, postId } of due) {
     if (Date.now() - started > DUE_TIME_BUDGET_MS) break;
     try {
-      const outcome = await publishPost(_id);
+      const outcome = await publishPost(scope, postId);
       if (outcome.status === "published" || outcome.status === "partial") published++;
       else if (outcome.status === "failed") failed++;
     } catch (err) {
       failed++;
-      console.error(`[publish] could not publish due post ${_id}`, err);
+      console.error(`[publish] could not publish due post ${postId}`, err);
     }
   }
   return { published, failed };

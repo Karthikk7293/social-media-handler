@@ -124,6 +124,8 @@ export function MediaUploader({
   onMove,
   uploads,
   demo,
+  visitor,
+  canSetup,
   problems,
 }: {
   media: ComposerMedia[];
@@ -132,6 +134,10 @@ export function MediaUploader({
   onMove: (key: string, delta: -1 | 1) => void;
   uploads: boolean;
   demo: boolean;
+  /** A visitor trying the demo of a live app (sign in, rather than add keys). */
+  visitor: boolean;
+  /** The viewer can open Setup (admins); members get an explanation without a link. */
+  canSetup: boolean;
   /** Media problems from validation, shown under the list. */
   problems: string[];
 }) {
@@ -155,10 +161,15 @@ export function MediaUploader({
         </span>
         {!uploads ? (
           <DemoBadge
+            href={visitor ? "/login" : demo ? "/setup#auth" : canSetup ? "/setup#media" : null}
             reason={
-              demo
-                ? "Demo workspace: files stay in your browser for the preview and aren't uploaded anywhere."
-                : "Files stay in your browser for the preview. Uploads are stored once the Cloudinary keys (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) are added."
+              visitor
+                ? "Sample workspace: files stay in your browser for the preview and aren't uploaded anywhere. Sign in to upload your own."
+                : demo
+                  ? "Demo workspace: files stay in your browser for the preview and aren't uploaded anywhere."
+                  : canSetup
+                    ? "Files stay in your browser for the preview. Uploads are stored once the Cloudinary keys (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) are added."
+                    : "Files stay in your browser for the preview. Uploads aren't turned on for this app yet."
             }
           />
         ) : null}

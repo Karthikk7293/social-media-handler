@@ -1,8 +1,8 @@
 /**
  * Plans shown on /pricing and /signup. Pure data, safe anywhere.
  *
- * Nothing here is enforced or billed yet: the app is still single-owner, and
- * billing is a later step. Prices are proposals; change them here only.
+ * Nothing here is enforced or billed yet: sign-in is invite-only, every
+ * workspace is on the free plan, and billing is a later step. Prices are proposals; change them here only.
  */
 
 export type PlanId = "free" | "pro" | "enterprise";

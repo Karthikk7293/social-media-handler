@@ -1,78 +1,37 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import type { Collection, Document, ObjectId } from "mongodb";
-import { getDb } from "../db/client";
+import { authorize } from "../auth/viewer";
 import { config } from "../env";
-import type { PlanId } from "../../lib/pricing";
 import {
-  RATE_LIMIT,
+  countAttemptsSince,
+  deleteSignupByEmail,
+  listSignups,
+  recordAttempt,
+  upsertSignup,
+} from "../repositories/waitlist";
+import {
   echoValues,
   isHoneypotHit,
   isRateLimited,
   rateLimitWindowStart,
   validateSignup,
-  type AccountRange,
   type SignupFieldErrors,
-  type SignupInput,
   type SignupRaw,
   type SignupValues,
 } from "../../lib/waitlist-schema";
 
 /**
- * The early-access list. A sign-up never grants access to the workspace: the
- * app is single-owner, and this is only a list of people to email when
- * accounts open.
+ * The early-access list. Joining never grants access: sign-in is invite-only
+ * (ADMIN_EMAILS and ALLOWED_EMAILS), and this is only a list of people to
+ * email when accounts open. The form is public; reading the list is for
+ * admins only.
  *
  * Saved only when MONGODB_URI is set. Otherwise every valid sign-up answers
  * `{ ok: true, demo: true }` and nothing is stored.
  */
 
-export interface WaitlistDoc extends Document {
-  _id?: ObjectId;
-  /** Lower-cased; unique. */
-  email: string;
-  name: string;
-  company: string | null;
-  accounts: AccountRange;
-  plan: PlanId;
-  source: "signup";
-  /** How many times this address was submitted (the latest details win). */
-  submissions: number;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/** One sign-up attempt, for rate limiting. Deleted by a TTL index after an hour. */
-interface AttemptDoc extends Document {
-  ipHash: string;
-  at: Date;
-}
-
 export function waitlistEnabled(): boolean {
   return Boolean(config().mongoUri);
-}
-
-const globalForWaitlist = globalThis as unknown as { _smhWaitlistIndexes?: Promise<void> };
-
-async function collections(): Promise<{ list: Collection<WaitlistDoc>; attempts: Collection<AttemptDoc> }> {
-  const db = await getDb();
-  const list = db.collection<WaitlistDoc>("waitlist");
-  const attempts = db.collection<AttemptDoc>("waitlist_attempts");
-  if (!globalForWaitlist._smhWaitlistIndexes) {
-    globalForWaitlist._smhWaitlistIndexes = Promise.all([
-      list.createIndex({ email: 1 }, { unique: true }),
-      list.createIndex({ createdAt: -1 }),
-      attempts.createIndex({ at: 1 }, { expireAfterSeconds: RATE_LIMIT.windowMs / 1000 }),
-      attempts.createIndex({ ipHash: 1, at: -1 }),
-    ])
-      .then(() => undefined)
-      .catch((err) => {
-        globalForWaitlist._smhWaitlistIndexes = undefined;
-        console.error("[waitlist] index setup failed:", errorSummary(err));
-      });
-  }
-  await globalForWaitlist._smhWaitlistIndexes;
-  return { list, attempts };
 }
 
 /**
@@ -94,25 +53,6 @@ function errorSummary(err: unknown): string {
   return "unknown error";
 }
 
-function isDuplicateKey(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === 11000;
-}
-
-async function upsertSignup(list: Collection<WaitlistDoc>, data: SignupInput, now: Date): Promise<void> {
-  const update = {
-    $set: { name: data.name, company: data.company, accounts: data.accounts, plan: data.plan, updatedAt: now },
-    $setOnInsert: { source: "signup" as const, createdAt: now },
-    $inc: { submissions: 1 },
-  };
-  try {
-    await list.updateOne({ email: data.email }, update, { upsert: true });
-  } catch (err) {
-    // Two submissions of a new address at once: one inserted, so update that one.
-    if (!isDuplicateKey(err)) throw err;
-    await list.updateOne({ email: data.email }, update);
-  }
-}
-
 export type JoinResult =
   | { ok: true; demo: boolean }
   | { ok: false; reason: "invalid"; fieldErrors: SignupFieldErrors; values: SignupValues }
@@ -131,15 +71,14 @@ export async function joinWaitlist(raw: SignupRaw, ip: string | null, now: Date 
   if (!waitlistEnabled()) return { ok: true, demo: true };
 
   try {
-    const { list, attempts } = await collections();
     // Without an IP (not behind Vercel or a proxy that sets one) there's nothing to key the limit on.
     if (ip) {
       const ipHash = hashIp(ip);
-      const recent = await attempts.countDocuments({ ipHash, at: { $gt: rateLimitWindowStart(now) } });
+      const recent = await countAttemptsSince(ipHash, rateLimitWindowStart(now));
       if (isRateLimited(recent)) return { ok: false, reason: "rate_limited", values: echoValues(raw) };
-      await attempts.insertOne({ ipHash, at: now });
+      await recordAttempt(ipHash, now);
     }
-    await upsertSignup(list, parsed.data, now);
+    await upsertSignup(parsed.data, now);
     return { ok: true, demo: false };
   } catch (err) {
     console.error("[waitlist] couldn't save a sign-up:", errorSummary(err));
@@ -147,7 +86,21 @@ export async function joinWaitlist(raw: SignupRaw, ip: string | null, now: Date 
   }
 }
 
-/* -------------------------------------------------------------- owner view */
+/**
+ * Takes an address off the list. Only for the address's owner deleting their
+ * own account (the caller passes the signed-in user's email, never input).
+ * Best effort: a failure is logged without the address.
+ */
+export async function forgetWaitlistEmail(email: string): Promise<void> {
+  if (!waitlistEnabled()) return;
+  try {
+    await deleteSignupByEmail(email);
+  } catch (err) {
+    console.error("[waitlist] couldn't remove a sign-up:", errorSummary(err));
+  }
+}
+
+/* -------------------------------------------------------------- admin view */
 
 export interface WaitlistEntry {
   id: string;
@@ -167,14 +120,14 @@ export interface WaitlistOverview {
   byPlan: Record<string, number>;
 }
 
-/** The newest sign-ups and a count per plan. Only for the signed-in owner. */
+/**
+ * The newest sign-ups and a count per plan: other people's names and emails,
+ * so admins only. Checks that itself, so a page that forgets can't leak the
+ * list (throws UnauthorizedError / ForbiddenError).
+ */
 export async function listWaitlist(limit = 500): Promise<WaitlistOverview> {
-  const { list } = await collections();
-  const [docs, total, groups] = await Promise.all([
-    list.find({}, { sort: { createdAt: -1 }, limit }).toArray(),
-    list.countDocuments({}),
-    list.aggregate<{ _id: string | null; n: number }>([{ $group: { _id: "$plan", n: { $sum: 1 } } }]).toArray(),
-  ]);
+  await authorize("signups:view");
+  const { docs, total, byPlan } = await listSignups(limit);
   return {
     entries: docs.map((d) => ({
       id: String(d._id),
@@ -188,6 +141,6 @@ export async function listWaitlist(limit = 500): Promise<WaitlistOverview> {
       updatedAt: (d.updatedAt ?? d.createdAt).toISOString(),
     })),
     total,
-    byPlan: Object.fromEntries(groups.map((g) => [g._id ?? "unknown", g.n])),
+    byPlan: Object.fromEntries(byPlan.map((g) => [g._id ?? "unknown", g.n])),
   };
 }

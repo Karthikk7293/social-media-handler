@@ -39,7 +39,7 @@ const BASICS: FaqItem[] = [
   },
   {
     q: "What do I see before I connect anything?",
-    a: "Every screen works straight away with sample data from a demo shop, and each section is marked Demo. Nothing is saved or posted until you add your keys and connect an account.",
+    a: "Every screen works straight away with sample data from a demo shop, and each section is marked Demo. Anyone can look around with Try the demo, without signing in. Nothing is saved or posted until you sign in and connect an account.",
   },
 ];
 
@@ -177,11 +177,16 @@ const SECURITY: FaqItem[] = [
   },
   {
     q: "Who can sign in?",
-    a: "Sign-in is with Google, and only email addresses on the allowed list can open the workspace.",
+    a: "Sign-in is with Google and invite-only for now: only invited email addresses can sign in. Join the early-access list to be invited when accounts open.",
+    more: { href: "/signup", label: "Get early access" },
+  },
+  {
+    q: "Can other people see my workspace?",
+    a: "No. Everyone who signs in gets a private workspace, and your connected accounts, posts, analytics and inbox are only ever shown to you.",
   },
   {
     q: "Do you use tracking or advertising cookies?",
-    a: "No. The only cookies are an httpOnly session cookie that keeps you signed in and a short-lived one used while you sign in.",
+    a: "No. The only cookies are an httpOnly session cookie that keeps you signed in, a short-lived one used while you sign in, and one that remembers you chose Try the demo.",
   },
   {
     q: "Do you sell my data or show ads?",
@@ -190,7 +195,7 @@ const SECURITY: FaqItem[] = [
   },
   {
     q: "How do I delete my data?",
-    a: "Disconnect an account on the Accounts page and its tokens and stored analytics are deleted. You can also revoke the app's access on each platform, or ask us to delete everything.",
+    a: "Open Settings in the app and choose Delete my account and data: your account and everything in your workspace are deleted straight away. To remove just one account, disconnect it on the Accounts page, which deletes its tokens and stored analytics. A security log with ids only, never content, is kept for 180 days.",
     more: { href: "/data-deletion", label: "Data deletion instructions" },
   },
 ];

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { CircleAlert, RefreshCw } from "lucide-react";
 import { comparisonLabel, pointsFor } from "@/lib/analytics/aggregate";
 import { getPlatformAnalytics, getTopPosts } from "@/server/services/analytics";
+import { requireViewer } from "@/server/auth/viewer";
 import { formatCompact, formatNumber, formatPercent, formatRelative } from "@/lib/format";
 import { isPlatform, PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";
@@ -16,7 +17,6 @@ import { Delta } from "@/components/analytics/delta";
 import { AnalyticsFilters } from "@/components/analytics/filters";
 import { hrefWith } from "@/components/analytics/format";
 import { MetricChart } from "@/components/analytics/metric-chart";
-import { demoBadgeHref } from "@/components/analytics/platform-breakdown";
 import { formatPeriod } from "@/components/analytics/range-picker";
 import { SegmentedLinks } from "@/components/analytics/segmented-links";
 import { SummaryTiles } from "@/components/analytics/summary-tiles";
@@ -49,6 +49,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function PlatformAnalyticsPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  await requireViewer();
   const { platform } = await params;
   if (!isPlatform(platform)) notFound();
   const sp = await searchParams;
@@ -63,7 +64,7 @@ export default async function PlatformAnalyticsPage({ params, searchParams }: { 
   const followerLabel = capitalize(info.followerNoun);
   const viewLabel = capitalize(info.viewNoun);
   const scopeLabel = data.account ? data.account.name : accounts.length > 1 ? `All ${info.name} accounts` : (accounts[0]?.account.name ?? info.name);
-  const badge = data.source.live ? null : <DemoBadge reason={data.source.reason} href={demoBadgeHref(data.source)} />;
+  const badge = data.source.live ? null : <DemoBadge reason={data.source.reason} href={data.source.href} />;
 
   const errors = accounts.filter((a) => a.error);
   const allEmpty = data.source.live && accounts.length > 0 && accounts.every((a) => a.empty);

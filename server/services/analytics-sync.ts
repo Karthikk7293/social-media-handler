@@ -1,25 +1,31 @@
 import "server-only";
-import { markAccountError, markAccountSynced, platformOf } from "../repositories/accounts";
-import { metricsCollection } from "../repositories/metrics";
+import { accountExists, listAccountsForJobs, markAccountError, markAccountSynced, platformOf } from "../repositories/accounts";
+import { latestMetricDate, upsertAccountMetrics } from "../repositories/metrics";
+import type { WorkspaceScope } from "../db/scope";
 import { config, flags } from "../env";
-import { getWorkspaceMode } from "./workspace-mode";
-import { PLATFORMS } from "../../lib/platforms/meta";
-import { PlatformApiError } from "../platforms/adapter";
+import { NotImplementedError, PlatformApiError } from "../platforms/adapter";
 import { withAccount } from "../platforms/run";
+import { settleWithLimit } from "../../lib/analytics/settle";
 import { addDays, dateKey } from "../../lib/range";
 import type { AccountId, DailyMetric, DateKey, Platform } from "../../lib/types";
 
 /**
  * Pulls daily metrics from the platforms into `metrics_daily` (one row per
- * account per day), where the analytics pages read them. Runs from the daily
- * cron, after an account is connected, and once on first view of an account
- * that has never been synced (server/services/analytics.ts).
+ * account per day, per workspace), where the analytics pages read them.
+ * Runs from the daily cron for every workspace, after an account is
+ * connected, and once on first view of an account that has never been
+ * synced (server/services/analytics.ts).
+ *
+ * Every function here takes the workspace scope from its caller: a signed-in
+ * user's own workspace, or (cron) the workspace stored on the account.
  */
 
 /** How far back the first sync reaches, and the most any later sync asks for. */
 export const SYNC_HISTORY_DAYS = 90;
 /** Platforms revise recent numbers for a few days, so later syncs re-fetch these. */
 const REFETCH_DAYS = 3;
+/** Accounts the daily cron syncs at once (the database pool is small, and platform APIs rate-limit). */
+const CRON_CONCURRENCY = 4;
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -72,72 +78,75 @@ function readsAllowed(platform: Platform): boolean {
 }
 
 /**
- * Fetches the days missing from `metrics_daily` for one account and upserts
- * them. First sync: the last 90 days. Later: from 3 days before the latest
- * stored day to yesterday (at most 90 days). Does nothing in a demo workspace
- * or when the platform's numbers aren't live (X without paid reads). Throws
- * when the account isn't connected or its API fails, after recording the
- * error on the account.
+ * Text that is safe to store on the account and show its owner: platform
+ * errors as they are, anything else (database, network) as a general line.
+ * The details go to the server log.
  */
-export async function syncAccountMetrics(accountId: AccountId): Promise<AccountSyncResult> {
+export function syncErrorMessage(err: unknown): string {
+  if (err instanceof PlatformApiError || err instanceof NotImplementedError) return err.message;
+  if (err instanceof Error && err.message === "That account is no longer connected") return err.message;
+  return "Something went wrong on our side. Try again in a few minutes.";
+}
+
+/**
+ * Fetches the days missing from `metrics_daily` for one account in the
+ * workspace and upserts them. First sync: the last 90 days. Later: from 3
+ * days before the latest stored day to yesterday (at most 90 days). Does
+ * nothing when the app can't save data or the platform's numbers aren't live
+ * (no app keys, or X without paid reads). Throws when the account isn't
+ * connected in this workspace or its API fails, after recording the error on
+ * the account.
+ */
+export async function syncAccountMetrics(scope: WorkspaceScope, accountId: AccountId): Promise<AccountSyncResult> {
   const platform = platformOf(accountId);
   if (!platform) throw new Error(`Not an account id: ${accountId}`);
   if (!flags.storage() || !readsAllowed(platform)) return { accountId, platform, days: 0 };
 
   try {
-    const metrics = await metricsCollection();
     const until = addDays(dateKey(new Date()), -1);
     const earliest = addDays(until, -(SYNC_HISTORY_DAYS - 1));
-    const latest = await metrics.find({ accountId }, { projection: { date: 1 } }).sort({ date: -1 }).limit(1).next();
-    const fromLatest = latest ? addDays(latest.date, -REFETCH_DAYS) : earliest;
+    const latest = await latestMetricDate(scope, accountId);
+    const fromLatest = latest ? addDays(latest, -REFETCH_DAYS) : earliest;
     const since = fromLatest < earliest ? earliest : fromLatest > until ? until : fromLatest;
 
-    const fetched = await withAccount(accountId, (account, adapter) => adapter.fetchDailyMetrics(account, since, until));
+    const fetched = await withAccount(scope, accountId, (account, adapter) => adapter.fetchDailyMetrics(account, since, until));
     const days = cleanMetrics(accountId, platform, fetched, since, until);
 
-    if (days.length > 0) {
-      const syncedAt = new Date();
-      await metrics.bulkWrite(
-        days.map((m) => ({
-          updateOne: {
-            filter: { _id: `${accountId}:${m.date}` },
-            update: { $set: { ...m, syncedAt } },
-            upsert: true,
-          },
-        })),
-        { ordered: false },
-      );
-    }
-    await markAccountSynced(accountId);
+    // The platform call can take a while. If the account (or the whole workspace) was deleted meanwhile,
+    // don't write its numbers back: the person asked for them to be gone.
+    if (!(await accountExists(scope, accountId))) return { accountId, platform, days: 0 };
+    await upsertAccountMetrics(scope, accountId, days);
+    await markAccountSynced(scope, accountId);
     return { accountId, platform, days: days.length };
   } catch (err) {
     // withAccount already recorded a "reconnect" message for revoked tokens; keep it.
     if (!(err instanceof PlatformApiError && err.authError)) {
-      const message = err instanceof Error ? err.message : String(err);
-      await markAccountError(accountId, `Analytics sync failed: ${message}`).catch(() => undefined);
+      await markAccountError(scope, accountId, `Analytics sync failed: ${syncErrorMessage(err)}`).catch(() => undefined);
     }
     throw err;
   }
 }
 
-/** Syncs every connected account whose platform shows live data; used by the daily cron. Never throws. */
+/**
+ * Syncs every connected account in every workspace whose platform shows live
+ * data; used by the daily cron. Each account is synced in the workspace it is
+ * stored in. Never throws.
+ */
 export async function syncAllAccounts(): Promise<AccountSyncResult[]> {
   if (!flags.storage()) return [];
-  let targets: { id: AccountId; platform: Platform }[];
+  let targets: { scope: WorkspaceScope; accountId: AccountId; platform: Platform }[];
   try {
-    const mode = await getWorkspaceMode();
-    targets = PLATFORMS.filter((p) => mode.platforms[p].liveData).flatMap((p) => mode.platforms[p].accounts);
+    targets = (await listAccountsForJobs()).filter((a) => readsAllowed(a.platform));
   } catch (err) {
-    console.error("[analytics] could not read the workspace mode", err);
+    console.error("[analytics] could not list the accounts to sync", err);
     return [];
   }
 
-  const settled = await Promise.allSettled(targets.map((a) => syncAccountMetrics(a.id)));
+  const settled = await settleWithLimit(targets, CRON_CONCURRENCY, (a) => syncAccountMetrics(a.scope, a.accountId));
   return settled.map((result, i) => {
     if (result.status === "fulfilled") return result.value;
-    const { id, platform } = targets[i];
-    const error = result.reason instanceof Error ? result.reason.message : String(result.reason);
-    console.error(`[analytics] sync failed for ${id}`, result.reason);
-    return { accountId: id, platform, days: 0, error };
+    const { accountId, platform } = targets[i];
+    console.error(`[analytics] sync failed for ${accountId}`, result.reason);
+    return { accountId, platform, days: 0, error: syncErrorMessage(result.reason) };
   });
 }

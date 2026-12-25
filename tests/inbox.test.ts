@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEMO_ACCOUNT_LIST } from "../server/demo/workspace.ts";
 import { demoInboxItems, demoInboxItemsFor } from "../server/demo/inbox.ts";
+import { WorkspaceCache } from "../lib/inbox/cache.ts";
+import { safeHttpsUrl, scrubErrorText } from "../lib/inbox/safe-text.ts";
 import {
   ACCOUNT_ID_PATTERN,
   DEFAULT_FILTER,
   INBOX_ID_PATTERN,
   REPLY_TARGET_PATTERN,
+  SIGN_IN_TO_INBOX,
   filterInbox,
+  idsOnAccounts,
+  inboxFixHref,
   isFilterActive,
+  mayReplyFrom,
   lastIncomingAt,
   lastWordIsOurs,
   matchesSearch,
@@ -16,6 +22,7 @@ import {
   replyLimit,
   resolveRead,
   sortNewestFirst,
+  summaryFixHref,
   unreadCounts,
   updateFilter,
   type InboxFilter,
@@ -313,5 +320,133 @@ describe("read state", () => {
     assert.equal(resolveRead(base, { read: true, readAt: null }), true);
     assert.equal(resolveRead(base, { read: true, readAt: new Date("2026-12-20T13:00:00.000Z") }), true);
     assert.equal(resolveRead(base, { read: true, readAt: "2026-12-20T11:30:00.000Z" }), false);
+  });
+});
+
+describe("ownership", () => {
+  const accounts = ["instagram:shop", "instagram:classes", "youtube:channel"];
+
+  it("keeps only ids of platforms the workspace has live accounts on, once each", () => {
+    assert.deepEqual(
+      idsOnAccounts(["instagram:c1", "youtube:c2", "facebook:c3", "x:4", "instagram:c1", "nonsense", "instagram:a b"], accounts),
+      ["instagram:c1", "youtube:c2"],
+    );
+    assert.deepEqual(idsOnAccounts(["instagram:c1"], []), []);
+    assert.deepEqual(idsOnAccounts([], accounts), []);
+  });
+
+  it("replies only from one of the workspace's accounts, on the item's platform", () => {
+    assert.equal(mayReplyFrom("instagram:c1", "instagram:classes", accounts), true);
+    assert.equal(mayReplyFrom("instagram:c1", "instagram:someone-else", accounts), false);
+    assert.equal(mayReplyFrom("instagram:c1", "youtube:channel", accounts), false);
+    assert.equal(mayReplyFrom("x:1", "x:1", accounts), false);
+    assert.equal(mayReplyFrom("not an id", "instagram:shop", accounts), false);
+  });
+});
+
+describe("fix links", () => {
+  it("sends a demo visitor to sign in, and the unconfigured demo to Setup", () => {
+    assert.equal(SIGN_IN_TO_INBOX, "/login?next=%2Finbox");
+    for (const state of ["demo", "needs-app-keys", "not-connected", "connected"] as const) {
+      assert.equal(inboxFixHref(state, { kind: "demo", reason: "visitor" }), SIGN_IN_TO_INBOX);
+      assert.equal(inboxFixHref(state, { kind: "demo", reason: "setup" }), "/setup");
+    }
+  });
+
+  it("sends users to Accounts, and only admins to Setup for missing app keys", () => {
+    const admin = { kind: "user", admin: true } as const;
+    const member = { kind: "user", admin: false } as const;
+    assert.equal(inboxFixHref("not-connected", admin), "/accounts");
+    assert.equal(inboxFixHref("connected", member), "/accounts");
+    assert.equal(inboxFixHref("needs-app-keys", admin), "/setup");
+    assert.equal(inboxFixHref("needs-app-keys", member), "/accounts");
+  });
+
+  it("picks one link for the header badge from the demo platforms", () => {
+    assert.equal(summaryFixHref([{ live: false, fixHref: "/accounts" }, { live: true, fixHref: "/setup" }]), "/accounts");
+    assert.equal(summaryFixHref([{ live: false, fixHref: "/accounts" }, { live: false, fixHref: "/setup" }]), "/setup");
+    assert.equal(summaryFixHref([{ live: false, fixHref: SIGN_IN_TO_INBOX }]), SIGN_IN_TO_INBOX);
+    assert.equal(summaryFixHref([]), "/accounts");
+  });
+});
+
+describe("WorkspaceCache", () => {
+  it("keeps each workspace's entries apart, even for the same account id", () => {
+    const cache = new WorkspaceCache<string>(10);
+    cache.set("ws-a", "instagram:1", "a's items", 1);
+    cache.set("ws-b", "instagram:1", "b's items", 2);
+    assert.deepEqual(cache.get("ws-a", "instagram:1"), { at: 1, value: "a's items" });
+    assert.deepEqual(cache.get("ws-b", "instagram:1"), { at: 2, value: "b's items" });
+    assert.equal(cache.get("ws-c", "instagram:1"), undefined);
+    // Ids that join to the same string still can't reach another workspace's entry.
+    cache.set("ws", "a\nb", "ws's items");
+    assert.equal(cache.get("ws\na", "b"), undefined);
+  });
+
+  it("clears one account, or one workspace, without touching others", () => {
+    const cache = new WorkspaceCache<number>(10);
+    cache.set("ws-a", "instagram:1", 1);
+    cache.set("ws-a", "x:2", 2);
+    cache.set("ws-b", "instagram:1", 3);
+    cache.delete("ws-a", "instagram:1");
+    assert.equal(cache.get("ws-a", "instagram:1"), undefined);
+    assert.equal(cache.get("ws-b", "instagram:1")?.value, 3);
+    cache.clearWorkspace("ws-a");
+    assert.equal(cache.get("ws-a", "x:2"), undefined);
+    assert.equal(cache.get("ws-b", "instagram:1")?.value, 3);
+    assert.equal(cache.size, 1);
+  });
+
+  it("can keep some of a workspace's entries when clearing it", () => {
+    const cache = new WorkspaceCache<string>(10);
+    cache.set("ws-a", "instagram:1", "ig", 100);
+    cache.set("ws-a", "x:2", "x", 100);
+    cache.clearWorkspace("ws-a", (key) => key.startsWith("x:"));
+    assert.equal(cache.get("ws-a", "instagram:1"), undefined);
+    assert.equal(cache.get("ws-a", "x:2")?.value, "x");
+  });
+
+  it("holds at most maxEntries, dropping the least recently written", () => {
+    const cache = new WorkspaceCache<number>(2);
+    cache.set("ws-a", "k1", 1);
+    cache.set("ws-b", "k2", 2);
+    cache.set("ws-a", "k1", 11); // rewritten: now the newest
+    cache.set("ws-c", "k3", 3);
+    assert.equal(cache.size, 2);
+    assert.equal(cache.get("ws-b", "k2"), undefined);
+    assert.equal(cache.get("ws-a", "k1")?.value, 11);
+    assert.equal(cache.get("ws-c", "k3")?.value, 3);
+  });
+});
+
+describe("safe text", () => {
+  it("hides tokens in platform error text", () => {
+    const shown = scrubErrorText(
+      "Invalid OAuth access token. GET /me?access_token=EAABsecretsecret123&fields=id Authorization: Bearer abc.def-ghi",
+      "fallback",
+    );
+    assert.ok(!shown.includes("EAABsecret"), shown);
+    assert.ok(!shown.includes("abc.def-ghi"), shown);
+    assert.match(shown, /access_token=\[hidden\]/);
+    assert.match(shown, /Bearer \[hidden\]/);
+    for (const token of ["EAAGm0PX4ZCpsBAKZCZBZAqvZBZCm0ZD", "IGQWRPa1ZAdE9xbmVqZA1Zxyz", "ya29.a0AfH6SMBx-secret", "x".repeat(48)]) {
+      assert.ok(!scrubErrorText(`token was ${token} here`, "f").includes(token), token);
+    }
+  });
+
+  it("drops a raw response body, keeps it short, and falls back when nothing is left", () => {
+    assert.equal(scrubErrorText('Request failed {"error":{"message":"secret stuff","fbtrace_id":"A1"}}', "f"), "Request failed");
+    assert.equal(scrubErrorText('[{"code":1}]', "Something went wrong."), "Something went wrong.");
+    assert.equal(scrubErrorText("   ", "Something went wrong."), "Something went wrong.");
+    const long = scrubErrorText("word ".repeat(200), "f");
+    assert.ok(long.length <= 240 && long.endsWith("…"));
+    assert.equal(scrubErrorText("(#10) This message is sent outside of allowed window.", "f"), "(#10) This message is sent outside of allowed window.");
+  });
+
+  it("only lets https links through", () => {
+    assert.equal(safeHttpsUrl("https://www.instagram.com/p/abc/"), "https://www.instagram.com/p/abc/");
+    for (const bad of ["http://example.com/", "javascript:alert(1)", "data:text/html,hi", "//example.com", "", 42, null, `https://e.com/${"a".repeat(2001)}`]) {
+      assert.equal(safeHttpsUrl(bad), null, String(bad));
+    }
   });
 });

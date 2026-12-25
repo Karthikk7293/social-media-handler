@@ -18,6 +18,13 @@ import { pendingTargets, platformOfAccountId, platformsOfAccounts, postTargets }
 import { effectiveText, postNotes, validatePost, type DraftInput, type ValidationIssue } from "../lib/posts/validate.ts";
 import { describeSeconds, formatMediaProblems, formatOf, formatsFor, specialFormats, supportsFormat } from "../lib/posts/formats.ts";
 import { checkMediaFile, mediaKindOf } from "../lib/media/limits.ts";
+import {
+  isDeliveryUrlInFolder,
+  isPublicIdInFolder,
+  isWorkspaceMediaItem,
+  publicIdOfDeliveryUrl,
+  workspaceMediaFolder,
+} from "../lib/media/ownership.ts";
 import { DEMO_ACCOUNT_LIST, demoAccountById } from "../server/demo/workspace.ts";
 import type { MediaItem, Post } from "../lib/types.ts";
 
@@ -280,6 +287,77 @@ describe("media limits", () => {
     assert.equal(checkMediaFile({ name: "a.jpg", type: "image/jpeg", size: 1_000_000 }), null);
     assert.match(checkMediaFile({ name: "big.jpg", type: "image/jpeg", size: 11 * 1024 * 1024 }) ?? "", /up to 10 MB/);
     assert.match(checkMediaFile({ name: "doc.pdf", type: "application/pdf", size: 10 }) ?? "", /JPG/);
+  });
+});
+
+describe("media ownership", () => {
+  const WS_A = "0b6f9a8e-1111-4c1a-9d2e-aaaaaaaaaaaa";
+  const WS_B = "0b6f9a8e-2222-4c1a-9d2e-bbbbbbbbbbbb";
+  const folderA = workspaceMediaFolder("social-media-handler", WS_A);
+  const folderB = workspaceMediaFolder("social-media-handler", WS_B);
+  const a = { cloudName: "demo-cloud", folder: folderA };
+  const url = (type: "image" | "video", publicId: string, ext: string) =>
+    `https://res.cloudinary.com/demo-cloud/${type}/upload/v1712345678/${publicId}.${ext}`;
+
+  test("each workspace uploads into its own folder", () => {
+    assert.equal(folderA, `social-media-handler/${WS_A}`);
+    assert.equal(workspaceMediaFolder("/smh/", WS_A), `smh/${WS_A}`);
+    assert.notEqual(folderA, folderB);
+    assert.throws(() => workspaceMediaFolder("smh", ""));
+    assert.throws(() => workspaceMediaFolder("smh", "a/b"));
+    assert.throws(() => workspaceMediaFolder("smh", ".."));
+  });
+
+  test("public ids must be inside the workspace's folder", () => {
+    assert.ok(isPublicIdInFolder(`${folderA}/abc123`, folderA));
+    assert.ok(!isPublicIdInFolder(`${folderB}/abc123`, folderA));
+    assert.ok(!isPublicIdInFolder(folderA, folderA));
+    assert.ok(!isPublicIdInFolder(`${folderA}/`, folderA));
+    assert.ok(!isPublicIdInFolder(`${folderA}/../${WS_B}/abc`, folderA));
+    assert.ok(!isPublicIdInFolder(`${folderA}//abc`, folderA));
+    // A workspace id that starts with another's doesn't share its folder.
+    assert.ok(!isPublicIdInFolder(`${folderA}x/abc`, folderA));
+    assert.ok(!isPublicIdInFolder("social-media-handler/abc123", folderA));
+  });
+
+  test("delivery URLs give back their public id, and nothing else counts", () => {
+    assert.equal(publicIdOfDeliveryUrl(url("image", `${folderA}/abc`, "jpg"), "demo-cloud", "image"), `${folderA}/abc`);
+    assert.equal(
+      publicIdOfDeliveryUrl(`https://res.cloudinary.com/demo-cloud/video/upload/${folderA}/clip.mp4`, "demo-cloud", "video"),
+      `${folderA}/clip`,
+    );
+    assert.equal(publicIdOfDeliveryUrl(url("image", `${folderA}/abc`, "jpg"), "demo-cloud", "video"), null);
+    assert.equal(publicIdOfDeliveryUrl(url("image", `${folderA}/abc`, "jpg"), "other-cloud", "image"), null);
+    assert.equal(publicIdOfDeliveryUrl(`http://res.cloudinary.com/demo-cloud/image/upload/${folderA}/abc.jpg`, "demo-cloud", "image"), null);
+    assert.equal(publicIdOfDeliveryUrl(`https://evil.example/demo-cloud/image/upload/${folderA}/abc.jpg`, "demo-cloud", "image"), null);
+    assert.equal(publicIdOfDeliveryUrl(`https://u:p@res.cloudinary.com/demo-cloud/image/upload/${folderA}/abc.jpg`, "demo-cloud", "image"), null);
+    assert.equal(publicIdOfDeliveryUrl(`${url("image", `${folderA}/abc`, "jpg")}?x=1`, "demo-cloud", "image"), null);
+    assert.equal(publicIdOfDeliveryUrl("not a url", "demo-cloud", "image"), null);
+    assert.equal(publicIdOfDeliveryUrl(url("image", `${folderA}/abc`, "jpg"), "", "image"), null);
+  });
+
+  test("URLs must be in the workspace's folder", () => {
+    assert.ok(isDeliveryUrlInFolder(url("image", `${folderA}/abc`, "jpg"), a));
+    assert.ok(isDeliveryUrlInFolder(url("video", `${folderA}/clip`, "mp4"), a));
+    assert.ok(!isDeliveryUrlInFolder(url("image", `${folderB}/abc`, "jpg"), a));
+    // Transformations put something else before the folder.
+    assert.ok(!isDeliveryUrlInFolder(`https://res.cloudinary.com/demo-cloud/image/upload/c_fill,w_100/v1/${folderA}/abc.jpg`, a));
+  });
+
+  test("a post's media item must be this workspace's upload, with a URL for that same file", () => {
+    const item = { url: url("image", `${folderA}/abc`, "jpg"), publicId: `${folderA}/abc`, type: "image" as const };
+    assert.ok(isWorkspaceMediaItem(item, a));
+    assert.ok(isWorkspaceMediaItem({ url: url("video", `${folderA}/clip`, "mov"), publicId: `${folderA}/clip`, type: "video" }, a));
+    // Another workspace's upload.
+    assert.ok(!isWorkspaceMediaItem({ ...item, url: url("image", `${folderB}/abc`, "jpg"), publicId: `${folderB}/abc` }, a));
+    // Own public id, someone else's URL (or the reverse).
+    assert.ok(!isWorkspaceMediaItem({ ...item, url: url("image", `${folderB}/abc`, "jpg") }, a));
+    assert.ok(!isWorkspaceMediaItem({ ...item, publicId: `${folderB}/abc` }, a));
+    // URL and public id of different files, the wrong type, or no public id.
+    assert.ok(!isWorkspaceMediaItem({ ...item, publicId: `${folderA}/other` }, a));
+    assert.ok(!isWorkspaceMediaItem({ ...item, type: "video" }, a));
+    assert.ok(!isWorkspaceMediaItem({ ...item, publicId: null }, a));
+    assert.ok(!isWorkspaceMediaItem({ ...item, url: "https://example.com/abc.jpg" }, a));
   });
 });
 

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isLiveConfigured } from "@/server/auth/requirements";
+import { envValue, isLiveConfigured } from "@/server/auth/requirements";
 import { cookieNames, verifySession } from "@/server/auth/token";
 
 /**
@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
   if (!isLiveConfigured(process.env)) return NextResponse.next();
 
   const names = cookieNames();
-  const session = await verifySession(request.cookies.get(names.session)?.value, process.env.AUTH_SECRET);
+  // Read exactly as server/env.ts does (trimmed), or a stray space would loop every visitor through /login.
+  const session = await verifySession(request.cookies.get(names.session)?.value, envValue(process.env, "AUTH_SECRET"));
   if (session) return NextResponse.next();
 
   const path = request.nextUrl.pathname;
