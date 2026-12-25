@@ -325,7 +325,8 @@ export default async function SetupPage() {
           <div>
             <dt className="text-ink-2">Change the public URL</dt>
             <dd className="mt-0.5">
-              Set <Code>APP_URL</Code> if you use a custom domain. Redirect URIs below follow it.
+              It&apos;s <Code>https://social.karthiq.in</Code> unless <Code>APP_URL</Code> says otherwise. Redirect
+              URIs below follow it.
             </dd>
           </div>
         </dl>

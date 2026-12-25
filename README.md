@@ -35,7 +35,7 @@ All variables are listed in [`.env.example`](.env.example).
 In this order (the Setup page walks through the same steps with your real redirect URIs):
 
 1. **Google sign-in.** Create an OAuth client ("Web application") in Google Cloud and register
-   `<APP_URL>/api/auth/google/callback` and `<APP_URL>/api/connect/youtube/callback`. Set `GOOGLE_CLIENT_ID`,
+   `https://social.karthiq.in/api/auth/google/callback` and `https://social.karthiq.in/api/connect/youtube/callback`. Set `GOOGLE_CLIENT_ID`,
    `GOOGLE_CLIENT_SECRET`, and `AUTH_SECRET` (at least 32 characters: `openssl rand -base64 32`).
 2. **Who can sign in.** Set `ADMIN_EMAILS` to your own address (e.g. `you@yourdomain.com`). Admins can also open Setup
    and the sign-up list. To invite other people, add them to `ALLOWED_EMAILS` (optional, comma-separated).
@@ -103,4 +103,6 @@ Node 20.9+ (Next.js 16). Deploys to Vercel as is; `vercel.json` registers the da
 - **QStash's free plan** delays a message by at most 7 days. Posts scheduled further out are relayed: the endpoint
   re-queues itself until the post is due.
 - **X** has no free API tier. Posting costs about a cent per post; reads stay off unless `X_ENABLE_READS=true`.
-- `APP_URL` must be the stable public URL: OAuth redirect URIs and QStash signatures are checked against it.
+- The public URL is `https://social.karthiq.in` (set in `lib/domain.ts`; `APP_URL` overrides it). OAuth redirect URIs
+  and QStash signatures are checked against it, and production pages on any `*.vercel.app` address redirect there
+  (308) so search engines index one address. `/api/` is never redirected.

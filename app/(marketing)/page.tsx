@@ -43,6 +43,8 @@ function jsonLd(base: string) {
         "@id": `${base}/#website`,
         url: `${base}/`,
         name: SITE_NAME,
+        // Lets Google match searches for the bare address (social.karthiq.in) to this site.
+        alternateName: [new URL(base).hostname],
         description: SITE_DESCRIPTION,
         inLanguage: "en",
       },

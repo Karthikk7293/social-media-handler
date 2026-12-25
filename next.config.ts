@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { canonicalHostRedirects } from "./lib/domain.ts";
 import { securityHeaders } from "./lib/security-headers.ts";
 
 const dev = process.env.NODE_ENV === "development";
@@ -21,6 +22,10 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders({ dev, https }) }];
+  },
+  // Production pages on any *.vercel.app alias move to https://social.karthiq.in (one address for search engines).
+  async redirects() {
+    return canonicalHostRedirects(process.env);
   },
 };
 

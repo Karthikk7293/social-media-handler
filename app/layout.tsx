@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, googleSiteVerification, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,6 +26,8 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
   },
   formatDetection: { telephone: false, email: false, address: false },
+  // Only when GOOGLE_SITE_VERIFICATION is set (Search Console "HTML tag" method).
+  ...(googleSiteVerification() ? { verification: { google: googleSiteVerification() } } : {}),
 };
 
 export const viewport: Viewport = {
