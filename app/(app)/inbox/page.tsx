@@ -4,8 +4,8 @@ import { InboxView } from "@/components/inbox/inbox-view";
 import { demoSummary } from "@/components/inbox/model";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { ACCOUNT_ID_PATTERN, INBOX_ID_PATTERN, SIGN_IN_TO_INBOX } from "@/lib/inbox/filter";
-import { requireViewer } from "@/server/auth/viewer";
+import { ACCOUNT_ID_PATTERN, INBOX_ID_PATTERN } from "@/lib/inbox/filter";
+import { requireUser } from "@/server/auth/viewer";
 import { getInbox } from "@/server/services/inbox";
 import { isPlatform } from "@/lib/platforms/meta";
 
@@ -23,11 +23,9 @@ function first(value: string | string[] | undefined): string | null {
  * ?platform=instagram, ?account=instagram:123, ?item=instagram:456.
  */
 export default async function InboxPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  // Signed-out visitors go to /login. getInbox checks again itself and picks
-  // sample data for a demo viewer, the user's own workspace otherwise.
-  const viewer = await requireViewer();
+  // Signed-out visitors see the interactive demo. getInbox checks again itself.
+  await requireUser();
   const [data, params] = await Promise.all([getInbox(), searchParams]);
-  const signInHref = viewer.kind === "demo" && viewer.reason === "visitor" ? SIGN_IN_TO_INBOX : null;
 
   const platformParam = first(params.platform);
   const accountParam = first(params.account);
@@ -49,7 +47,6 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         initialPlatform={isPlatform(platformParam) ? platformParam : null}
         initialAccountId={accountParam && ACCOUNT_ID_PATTERN.test(accountParam) ? accountParam : null}
         initialItemId={itemParam && INBOX_ID_PATTERN.test(itemParam) ? itemParam : null}
-        signInHref={signInHref}
       />
     </>
   );

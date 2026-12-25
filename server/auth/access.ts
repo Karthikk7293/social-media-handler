@@ -19,16 +19,15 @@ export interface UserViewer {
 }
 
 /**
- * Sample data, nothing saved. "setup": the app isn't configured yet, so
- * everyone gets the demo. "visitor": the app is live and a signed-out
- * visitor chose "Try the demo".
+ * The app isn't configured yet (no sign-in, MongoDB or encryption key), so
+ * nobody can sign in. This viewer may only open /setup, the configuration
+ * checklist; every other app page shows the interactive demo at /demo.
  */
-export interface DemoViewer {
-  kind: "demo";
-  reason: "setup" | "visitor";
+export interface SetupViewer {
+  kind: "setup";
 }
 
-export type Viewer = UserViewer | DemoViewer;
+export type Viewer = UserViewer | SetupViewer;
 
 /** The user record fields access decisions need (see server/repositories/users.ts). */
 export interface UserRecord {
@@ -42,19 +41,12 @@ export interface UserRecord {
 }
 
 export interface AccessLists {
-  /** ADMIN_EMAILS: can sign in, see Setup and the sign-up list. */
+  /** ADMIN_EMAILS: admins also see Setup. Anyone else who signs in is a member. */
   adminEmails: readonly string[];
-  /** ALLOWED_EMAILS: can sign in. Sign-in is invite-only for now. */
-  allowedEmails: readonly string[];
 }
 
 export function isAdminEmail(email: string, lists: AccessLists): boolean {
   return lists.adminEmails.includes(email.toLowerCase());
-}
-
-export function maySignIn(email: string, lists: AccessLists): boolean {
-  const e = email.toLowerCase();
-  return lists.adminEmails.includes(e) || lists.allowedEmails.includes(e);
 }
 
 export function roleFor(email: string, lists: AccessLists): Role {
@@ -68,22 +60,21 @@ export interface ResolveInput {
   claims: SessionClaims | null;
   /** The user record for claims.userId, if found. */
   user: UserRecord | null;
-  /** The visitor chose "Try the demo". */
-  demoCookie: boolean;
   lists: AccessLists;
 }
 
 /**
- * Null means "nobody": the caller sends them to /login (pages) or answers
- * 401 (actions and API routes).
+ * Null means "nobody": the caller sends them to the interactive demo or
+ * /login (pages) or answers 401 (actions and API routes).
  *
- * A session only counts while the user still exists, is active, hasn't been
- * signed out everywhere (version) and is still on the access lists, so
- * removing an email from ALLOWED_EMAILS locks that person out on their next
- * request, not when their cookie expires.
+ * Sign-up is open: anyone with a verified Google email gets a user and a
+ * private workspace on first sign-in. A session only counts while that user
+ * still exists, is active and hasn't been signed out everywhere (version),
+ * so disabling a user locks them out on their next request, not when their
+ * cookie expires.
  */
 export function resolveViewer(input: ResolveInput): Viewer | null {
-  if (!input.live) return { kind: "demo", reason: "setup" };
+  if (!input.live) return { kind: "setup" };
 
   const { claims, user } = input;
   if (
@@ -92,8 +83,7 @@ export function resolveViewer(input: ResolveInput): Viewer | null {
     user._id === claims.userId &&
     user.status === "active" &&
     user.sessionVersion === claims.version &&
-    user.email === claims.email.toLowerCase() &&
-    maySignIn(user.email, input.lists)
+    user.email === claims.email.toLowerCase()
   ) {
     return {
       kind: "user",
@@ -106,30 +96,25 @@ export function resolveViewer(input: ResolveInput): Viewer | null {
     };
   }
 
-  return input.demoCookie ? { kind: "demo", reason: "visitor" } : null;
+  return null;
 }
 
 export type Permission =
-  /** See the workspace pages (real data for users, sample data for demo viewers). */
+  /** See the workspace pages: the user's own workspace. */
   | "workspace:read"
-  /** Save, connect, post. Demo viewers get a simulated success instead. */
+  /** Save, connect, post in the user's own workspace. */
   | "workspace:write"
   /** The Setup page: which keys are set (names only, never values). */
-  | "setup:view"
-  /** The early-access sign-up list (other people's emails). */
-  | "signups:view";
+  | "setup:view";
 
 export function can(viewer: Viewer, permission: Permission): boolean {
   switch (permission) {
     case "workspace:read":
-      return true;
     case "workspace:write":
       return viewer.kind === "user";
     case "setup:view":
       // Before anything is configured there are no accounts, and the setup
       // guide is how the owner configures it. Once live: admins only.
-      return viewer.kind === "user" ? viewer.role === "admin" : viewer.reason === "setup";
-    case "signups:view":
-      return viewer.kind === "user" && viewer.role === "admin";
+      return viewer.kind === "user" ? viewer.role === "admin" : viewer.kind === "setup";
   }
 }

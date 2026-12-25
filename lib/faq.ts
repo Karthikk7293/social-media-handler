@@ -31,15 +31,20 @@ const BASICS: FaqItem[] = [
   },
   {
     q: "Do I need Meta's app review to use Instagram and Facebook?",
-    a: "No. For accounts you own and manage, Meta's development mode with standard access is enough, so you can connect them without going through app review.",
+    a: "Not for your own accounts in your own copy: whoever runs the app can connect the accounts they own and manage in Meta's development mode with standard access. Other people's Instagram and Facebook accounts can only be connected once Meta has reviewed the app, so until then those sections show them sample data marked Demo.",
   },
   {
     q: "Can it publish at an exact time?",
     a: "Yes. With Upstash QStash set up, scheduled posts go out within about a minute of the time you pick. Without it, they go out with the once-a-day job.",
   },
   {
+    q: "Can I try it without signing up?",
+    a: "Yes. Try the demo opens an interactive walkthrough with sample data from a demo shop: drag posts around the content calendar, publish one post to several accounts, watch a message arrive in the inbox and read the analytics. Nothing is saved or posted.",
+    more: { href: "/demo", label: "Try the demo" },
+  },
+  {
     q: "What do I see before I connect anything?",
-    a: "Every screen works straight away with sample data from a demo shop, and each section is marked Demo. Anyone can look around with Try the demo, without signing in. Nothing is saved or posted until you sign in and connect an account.",
+    a: "After you sign up, every screen works straight away. A platform you haven't connected yet shows sample data from a demo shop, marked Demo. Nothing is posted until you connect an account.",
   },
 ];
 
@@ -157,12 +162,12 @@ const PRICING: FaqItem[] = [
   },
   {
     q: "Will I be charged when I sign up?",
-    a: "No. Billing isn't live yet. Picking a plan puts you on the early-access list, and nothing is charged. We'll show you the terms before anything is ever charged.",
+    a: "No. Billing isn't live yet. Everyone starts on Free with every feature open, because plan limits aren't enforced yet. Choosing Pro just signs you up, and nothing is charged. We'll show you the terms before anything is ever charged.",
   },
   {
-    q: "How does early access work?",
-    a: "Accounts open in stages. Join the list with the plan you're interested in, and we'll email you when your account is ready.",
-    more: { href: "/signup", label: "Join the early-access list" },
+    q: "How do I sign up?",
+    a: "Sign up with your Google account. Your first sign-in creates your own private workspace, and you can start straight away.",
+    more: { href: "/signup", label: "Sign up free" },
   },
   {
     q: "Can I run it myself for free?",
@@ -177,8 +182,8 @@ const SECURITY: FaqItem[] = [
   },
   {
     q: "Who can sign in?",
-    a: "Sign-in is with Google and invite-only for now: only invited email addresses can sign in. Join the early-access list to be invited when accounts open.",
-    more: { href: "/signup", label: "Get early access" },
+    a: "Anyone with a Google account. Sign-in is with Google only, so there's no new password, and everyone who signs up gets their own private workspace.",
+    more: { href: "/signup", label: "Sign up free" },
   },
   {
     q: "Can other people see my workspace?",
@@ -186,7 +191,7 @@ const SECURITY: FaqItem[] = [
   },
   {
     q: "Do you use tracking or advertising cookies?",
-    a: "No. The only cookies are an httpOnly session cookie that keeps you signed in, a short-lived one used while you sign in, and one that remembers you chose Try the demo.",
+    a: "No. The only cookies are an httpOnly session cookie that keeps you signed in and a short-lived one used while you sign in.",
   },
   {
     q: "Do you sell my data or show ads?",

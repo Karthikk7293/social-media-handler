@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { CalendarDays, SquarePen } from "lucide-react";
 import { pointsFor, type PeriodSummary, type SourceInfo } from "@/lib/analytics/aggregate";
 import { getOverview, getTopPosts, type PlatformGroup } from "@/server/services/analytics";
-import { requireViewer } from "@/server/auth/viewer";
+import { requireUser } from "@/server/auth/viewer";
 import { formatCompact, formatPercent } from "@/lib/format";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";
@@ -60,7 +60,7 @@ function breakdownNote(summary: PeriodSummary, group: PlatformGroup, metric: Met
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireViewer();
+  await requireUser();
   const sp = await searchParams;
   const range = parseRange(sp.range);
   const metric = parseMetric(first(sp.metric));

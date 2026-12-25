@@ -1,0 +1,252 @@
+/*
+ * The interactive demo's stage (/demo): a full-bleed dark band around the four demos that looks
+ * the same in the site's light and dark themes. The demos were built for a dark page, so every
+ * colour they relied on from that page is set here, on the stage, under local names:
+ * - --demo-*: the page tokens (border, text, muted, subtle, mint, cyan) and the monospace stack.
+ * - --smh-*: the demos' own tokens, inherited by every demo module (calendar, publish, inbox,
+ *   growth). Text tokens are at least 5.5:1 on every surface listed here.
+ *
+ * Tailwind's preflight (app/globals.css, in @layer base) already resets lists, headings, margins,
+ * borders and replaced elements, and the demos style all of those themselves. What they still
+ * took from the page is below, scoped to the stage: text colour, size and line height, a dark
+ * color-scheme (scrollbars), the pointer cursor on buttons (Tailwind 4 dropped it) and the
+ * selection colour. Nothing here is global.
+ */
+.stage {
+  --demo-page: #0e1116;
+  --demo-border: #2a313c;
+  --demo-text: #d7dce5;
+  --demo-muted: #aeb8c8;
+  --demo-subtle: #94a1b5;
+  --demo-mint: #7be0b2;
+  --demo-cyan: #7bd4e0;
+  /* The site's mono stack. Tailwind doesn't emit --font-mono as a CSS variable today, hence the fallback. */
+  --demo-mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+
+  --smh-surface: #12161c; /* the demo canvas */
+  --smh-surface-2: #1b2029; /* cards, rows, cells */
+  --smh-surface-3: #232a35; /* hover, raised */
+  --smh-line: #2a313c;
+  --smh-line-strong: #3a4352;
+  --smh-text: #d7dce5;
+  --smh-muted: #aeb8c8;
+  --smh-subtle: #94a1b5;
+  --smh-accent: #6aa5f5; /* Social Media Handler blue, lightened for dark */
+  --smh-accent-soft: rgba(106, 165, 245, 0.14);
+  --smh-brand: #2370cd; /* filled buttons only, with white text (4.9:1) */
+  --smh-good: #6fd5a0; /* published */
+  --smh-warn: #f1b872; /* draft, needs attention */
+  --smh-bad: #ff8f8f; /* failed */
+  --smh-focus: #7bd4e0;
+  --smh-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --smh-radius: 12px;
+
+  color-scheme: dark;
+  padding: 72px 0 96px;
+  background: var(--demo-page);
+  color: var(--demo-text);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.stage button {
+  cursor: pointer;
+}
+.stage ::selection {
+  background: #1f2a3b;
+  color: var(--demo-text);
+}
+
+/* The column the demos sit in: 1000px at most, with the site's side margins below that. */
+.inner {
+  width: min(1000px, calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.head {
+  width: min(100%, 740px);
+  margin: 0 auto;
+}
+.eyebrow {
+  margin-bottom: 12px;
+  color: var(--demo-mint);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+  letter-spacing: 0.055em;
+  line-height: 1.7;
+}
+.title {
+  margin-bottom: 18px;
+  color: var(--demo-text);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.lead {
+  color: var(--demo-muted);
+  font-size: 17px;
+  line-height: 1.8;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 5px 12px;
+  border: 1px solid #2f4a52;
+  border-radius: 999px;
+  background: rgba(123, 212, 224, 0.08);
+  color: var(--demo-cyan);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--demo-cyan);
+  animation: badgePulse 2.4s ease-in-out infinite;
+}
+@keyframes badgePulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(123, 212, 224, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(123, 212, 224, 0);
+  }
+}
+
+/* One stop of the tour: text, then a demo in a frame. */
+.stop {
+  margin-top: 72px;
+}
+.stopText {
+  width: min(100%, 740px);
+  margin: 0 auto 24px;
+}
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--demo-mint);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1.65;
+  text-transform: uppercase;
+}
+.kicker span {
+  color: var(--demo-subtle);
+}
+.stopTitle {
+  margin: 8px 0 10px;
+  color: var(--demo-text);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.body {
+  color: var(--demo-muted);
+  font-size: 16px;
+  line-height: 1.75;
+}
+.hint {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 12px;
+  color: var(--demo-subtle);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.hint::before {
+  content: "↳";
+  color: var(--demo-cyan);
+}
+
+/* Text beside the demo (publish, measure). */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr);
+  gap: 40px;
+  align-items: center;
+}
+.split .stopText {
+  width: auto;
+  margin: 0;
+}
+.reverse .stopText {
+  order: 2;
+}
+
+/* The frame every demo sits in: reads as a working sample, not a screenshot. */
+.frame {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--demo-border);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(106, 165, 245, 0.08), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgba(123, 224, 178, 0.05), transparent 60%),
+    var(--smh-surface);
+  box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+.frameBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--smh-line);
+  color: var(--smh-subtle);
+  font-family: var(--demo-mono);
+  font-size: 11px;
+}
+.frameTitle {
+  color: var(--smh-muted);
+}
+.sample {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--smh-line-strong);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.frameBody {
+  position: relative;
+}
+
+@media (max-width: 800px) {
+  .stage {
+    padding: 56px 0 72px;
+  }
+  .inner {
+    width: calc(100% - 40px);
+  }
+  .stop {
+    margin-top: 56px;
+  }
+  .split {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .reverse .stopText {
+    order: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .inner {
+    width: calc(100% - 32px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge::before {
+    animation: none;
+  }
+}

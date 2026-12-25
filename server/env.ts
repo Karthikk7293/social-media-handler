@@ -19,10 +19,8 @@ export function config() {
     authSecret: read("AUTH_SECRET"),
     googleClientId: read("GOOGLE_CLIENT_ID"),
     googleClientSecret: read("GOOGLE_CLIENT_SECRET"),
-    /** Can sign in, and see Setup and the sign-up list. */
+    /** Admins: they also see Setup. Sign-up is open to anyone with a Google account. */
     adminEmails: emailList(read("ADMIN_EMAILS")),
-    /** Can sign in (sign-in is invite-only for now). Admins are always allowed. */
-    allowedEmails: emailList(read("ALLOWED_EMAILS")),
 
     mongoUri: read("MONGODB_URI"),
     mongoDb: read("MONGODB_DB") ?? "social_media_handler",

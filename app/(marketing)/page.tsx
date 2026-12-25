@@ -75,7 +75,7 @@ function jsonLd(base: string) {
   };
 }
 
-/** /demo opens sample data for anyone: with the "Try the demo" cookie once the app is live, as the open demo before. */
+/** /demo is the interactive demo: a clickable walkthrough with a demo shop's sample data. Nothing is saved or posted. */
 const TRY_THE_DEMO = { href: "/demo", label: "Try the demo" };
 
 export default function HomePage() {

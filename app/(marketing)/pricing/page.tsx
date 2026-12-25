@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Info } from "lucide-react";
 import { FaqList } from "@/components/marketing/landing/faq-list";
+import { ContactLink } from "@/components/marketing/legal/contact";
 import { OG_IMAGE } from "@/components/marketing/landing/og";
 import { ComparisonTable } from "@/components/marketing/pricing/comparison-table";
 import { PRICING_FAQ } from "@/components/marketing/pricing/pricing-faq";
 import { PricingPlans } from "@/components/marketing/pricing/pricing-plans";
 import { pricingJsonLd, serializeJsonLd } from "@/components/marketing/pricing/structured-data";
 import { appUrl } from "@/server/env";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_REPO, legalInfo } from "@/lib/site";
 import "../landing.css";
 
 const TITLE = "Pricing";
@@ -42,6 +43,7 @@ export default function PricingPage() {
     title: FULL_TITLE,
     description: DESCRIPTION,
   });
+  const contact = legalInfo();
 
   return (
     <>
@@ -64,8 +66,8 @@ export default function PricingPage() {
           <p className="mx-auto mt-8 flex max-w-2xl items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">
             <Info className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
             <span>
-              <span className="font-semibold text-ink">Billing isn&rsquo;t live yet.</span> Picking a plan adds you to the
-              early-access list, and nothing is charged.
+              <span className="font-semibold text-ink">Billing isn&rsquo;t live yet.</span> Everyone starts on Free with every
+              feature open. Choosing Pro just signs you up, and nothing is charged.
             </span>
           </p>
 
@@ -104,10 +106,15 @@ export default function PricingPage() {
             <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-ink-2 marker:text-ink-3">
               <li>Prices exclude applicable taxes, such as GST or VAT.</li>
               <li>
-                Billing isn&rsquo;t live yet. Picking a plan adds you to the early-access list for it, and nothing is charged.
+                Billing isn&rsquo;t live yet. Everyone starts on Free with every feature open, because plan limits
+                aren&rsquo;t enforced yet. Choosing Pro just signs you up, and nothing is charged.
               </li>
+              <li>We&rsquo;ll show you the terms before anything is ever charged.</li>
               <li>Yearly prices are shown per month and billed once a year.</li>
               <li>Prices are shown in US dollars and Indian rupees.</li>
+              <li className="[&_a]:font-medium [&_a]:text-accent-text [&_a:hover]:underline">
+                For Enterprise, <ContactLink info={contact} />.
+              </li>
             </ul>
           </div>
         </div>

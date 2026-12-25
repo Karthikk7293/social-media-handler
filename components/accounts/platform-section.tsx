@@ -1,11 +1,10 @@
-import Link from "next/link";
-import { Info, LogIn, Plug, Plus } from "lucide-react";
+import { Info, Plug, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DemoBadge } from "@/components/ui/demo-badge";
 import { PlatformIcon } from "@/components/ui/platform-icon";
-import { EARLY_ACCESS_HREF, SIGN_IN_TO_CONNECT_HREF, setupHref, type AccountsAudience } from "@/lib/accounts-ui";
+import { setupHref } from "@/lib/accounts-ui";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import type { Platform, PlatformMode } from "@/lib/types";
 import { AccountRow } from "./account-row";
@@ -32,18 +31,14 @@ export interface PlatformSetup {
   scopes: string[];
 }
 
-const linkClass = "font-medium text-accent-text underline underline-offset-2";
-
 export function PlatformSection({
   platform,
   mode,
-  audience,
   setup,
   xReadsOn,
 }: {
   platform: Platform;
   mode: PlatformMode;
-  audience: AccountsAudience;
   /** Only for people who may see the Setup page (admins, or everyone before the app is configured); null hides it. */
   setup: PlatformSetup | null;
   xReadsOn: boolean;
@@ -68,16 +63,10 @@ export function PlatformSection({
 
   switch (mode.state) {
     case "demo": {
-      const visitor = audience === "visitor";
+      // Only before the app is configured (no workspace to connect to yet).
       const sample = `Sample ${info.name} ${mode.displayAccounts.length === 1 ? "account" : "accounts"}`;
-      badge = <DemoBadge reason={mode.reason} href={visitor ? SIGN_IN_TO_CONNECT_HREF : fixHref} />;
-      // A visitor trying the demo signs in to connect; nothing here starts a connection or asks for keys.
-      action = visitor ? (
-        <Link href={SIGN_IN_TO_CONNECT_HREF} className={buttonClass("secondary", "sm")}>
-          <LogIn className="size-3.5" aria-hidden />
-          Sign in to connect
-        </Link>
-      ) : (
+      badge = <DemoBadge reason={mode.reason} href={fixHref} />;
+      action = (
         <Button variant="secondary" size="sm" disabled aria-describedby={whyDisabledId}>
           <Plus className="size-3.5" aria-hidden />
           Add account
@@ -86,24 +75,8 @@ export function PlatformSection({
       body = (
         <>
           <p id={whyDisabledId} className="mb-4 text-sm text-ink-2">
-            {visitor ? (
-              <>
-                {sample} from the demo.{" "}
-                <Link href={SIGN_IN_TO_CONNECT_HREF} className={linkClass}>
-                  Sign in
-                </Link>{" "}
-                to connect your own, or{" "}
-                <Link href={EARLY_ACCESS_HREF} className={linkClass}>
-                  join early access
-                </Link>{" "}
-                if you don&apos;t have an invite yet.
-              </>
-            ) : (
-              <>
-                {sample} from the demo workspace. Connecting your own needs sign-in, MongoDB and the token encryption key first, so these
-                buttons are off.
-              </>
-            )}
+            {sample} from the demo workspace. Connecting your own needs sign-in, MongoDB and the token encryption key first, so these
+            buttons are off.
           </p>
           <ul className="divide-y divide-line">
             {mode.displayAccounts.map((account) => (

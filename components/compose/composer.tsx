@@ -143,12 +143,6 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
       toast.error(result.error);
       return;
     }
-    if (result.demo) {
-      const what = intent === "publish" ? "Nothing was posted." : intent === "schedule" ? "Nothing was scheduled." : "The draft wasn't stored.";
-      const next = workspace.visitor ? "Sign in to post to your own accounts." : "Add your keys on the Setup page to make it real.";
-      toast("Demo mode — not saved", { description: `${what} ${next}` });
-      return;
-    }
     const data = result.data;
     if (!data) return;
     if (data.status === "failed") toast.error(result.message ?? "Couldn't publish.");
@@ -201,7 +195,7 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
       <div className="flex min-w-0 flex-col gap-6">
         <Card>
           <CardBody>
-            <AccountPicker platforms={platforms} selected={accountIds} onChange={setAccountIds} demo={workspace.demo} visitor={workspace.visitor} />
+            <AccountPicker platforms={platforms} selected={accountIds} onChange={setAccountIds} />
           </CardBody>
         </Card>
 
@@ -243,8 +237,6 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
               onRemove={remove}
               onMove={move}
               uploads={workspace.uploads}
-              demo={workspace.demo}
-              visitor={workspace.visitor}
               canSetup={workspace.canSetup}
               problems={attempted || media.length > 0 ? mediaProblems : []}
             />
@@ -265,7 +257,7 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
 
         <Card>
           <CardBody className="flex flex-col gap-5">
-            <ScheduleField value={scheduleLocal} onChange={setScheduleLocal} scheduler={workspace.scheduler || workspace.visitor} canSetup={workspace.canSetup} error={scheduleLocal ? scheduleIssue : null} now={now} />
+            <ScheduleField value={scheduleLocal} onChange={setScheduleLocal} scheduler={workspace.scheduler} canSetup={workspace.canSetup} error={scheduleLocal ? scheduleIssue : null} now={now} />
 
             <div ref={issuesRef} tabIndex={-1} aria-live="polite" className="focus-visible:outline-none">
               {generalIssues.length > 0 && (attempted || accountIds.length > 0) ? (
@@ -354,11 +346,7 @@ function ComposerForm({ initial, platforms, workspace }: ComposerProps) {
       <Dialog open={confirmOpen} onOpenChange={(open) => !busy && setConfirmOpen(open)}>
         <DialogContent
           title="Publish now?"
-          description={
-            workspace.demo
-              ? "This is the demo workspace: nothing will really be posted."
-              : `This posts to ${selectedAccounts.length === 1 ? "1 account" : `${selectedAccounts.length} accounts`} right away.`
-          }
+          description={`This posts to ${selectedAccounts.length === 1 ? "1 account" : `${selectedAccounts.length} accounts`} right away.`}
         >
           <ul className="mb-5 flex flex-col gap-2">
             {PLATFORMS.flatMap((p) =>

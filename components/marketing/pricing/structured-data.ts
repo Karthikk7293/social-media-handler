@@ -29,7 +29,7 @@ export interface OfferLd {
 /**
  * One Offer per priced plan and billing period. A free plan is one Offer at 0;
  * Enterprise (custom price) has none. Billing isn't live, so every Offer is a
- * pre-order: picking a plan joins the early-access list.
+ * pre-order: choosing a plan signs you up on Free, and nothing is charged.
  */
 export function planOffers(base: string, plans: readonly Plan[] = PLANS): OfferLd[] {
   const url = `${base}/pricing`;

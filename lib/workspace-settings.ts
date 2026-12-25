@@ -5,7 +5,7 @@
  * the zod schema is built at load time.
  */
 import { z } from "zod";
-import { normalizeEmail, normalizeText } from "./waitlist-schema.ts";
+import { normalizeEmail, normalizeText } from "./text.ts";
 
 export const WORKSPACE_NAME_MAX = 80;
 

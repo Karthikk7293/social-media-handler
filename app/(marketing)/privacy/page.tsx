@@ -32,16 +32,15 @@ export default function PrivacyPage() {
         <dl>
           <dt>Your sign-in details</dt>
           <dd>
-            When you sign in with Google, we receive your name, email address and profile picture. We use them to check that
-            you&apos;re invited (sign-in is invite-only for now) and to show who&apos;s signed in, and we keep them with the dates you
-            first and last signed in.
+            When you sign in with Google, we receive your name, email address and profile picture. We use them to create your
+            account and workspace the first time you sign in and to show who&apos;s signed in, and we keep them with the dates
+            you first and last signed in.
           </dd>
 
           <dt>Your workspace</dt>
           <dd>
             Everyone who signs in gets a private workspace. Your connected accounts, posts, analytics and inbox markers belong to
-            it, and nobody else who signs in can see them. The app shows admins the early-access list, but gives them no way to
-            open your workspace.
+            it, and nobody else who signs in can see them. The app gives its admins no way to open your workspace either.
           </dd>
 
           <dt>Connected accounts</dt>
@@ -69,13 +68,6 @@ export default function PrivacyPage() {
             store only which items you&apos;ve read or replied to. Replies you write are sent to the platform.
           </dd>
 
-          <dt>The early-access form</dt>
-          <dd>
-            If you join the list: your name, email address, company (if you give one), how many accounts you manage and the plan
-            you picked. To limit abuse, we also keep a salted SHA-256 hash of your IP address for one hour. The IP address itself
-            isn&apos;t stored.
-          </dd>
-
           <dt>Security log</dt>
           <dd>
             A record of security events: signing in and out, refused sign-ins, connecting or disconnecting an account, publishing or
@@ -85,10 +77,9 @@ export default function PrivacyPage() {
 
           <dt>Cookies</dt>
           <dd>
-            Only these, all httpOnly: a session cookie that keeps you signed in (for up to 30 days, or until you sign out), a
-            short-lived cookie that protects the sign-in and account-connection steps and expires after 10 minutes, and, if you
-            choose &ldquo;Try the demo&rdquo;, a cookie that shows you the sample data for a day. There are no advertising or
-            tracking cookies.
+            Only these two, both httpOnly: a signed session cookie that keeps you signed in (for up to 30 days, or until you
+            sign out), and a short-lived cookie that protects the sign-in and account-connection steps and expires after 10
+            minutes. There are no advertising or tracking cookies.
           </dd>
 
           <dt>Request logs</dt>
@@ -105,9 +96,8 @@ export default function PrivacyPage() {
           <ul>
             <li>to sign you in and keep your workspace private to you;</li>
             <li>to publish what you write and schedule, to the accounts you choose;</li>
-            <li>to show your analytics, reports and inbox, and to send the replies you write;</li>
-            <li>to keep the service secure and prevent abuse; and</li>
-            <li>for the early-access list, to email you about your account.</li>
+            <li>to show your analytics, reports and inbox, and to send the replies you write; and</li>
+            <li>to keep the service secure and prevent abuse.</li>
           </ul>
           <p>
             <strong>We don&apos;t sell your data, share it for advertising, or show ads.</strong>
@@ -131,7 +121,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>MongoDB Atlas</strong>: the database (your user record and workspace, connected accounts and their
-              encrypted tokens, posts, analytics, inbox read markers, the security log and the early-access list).
+              encrypted tokens, posts, analytics, inbox read markers and the security log).
             </li>
             <li>
               <strong>Cloudinary</strong>: storing and processing the images and videos you upload.
@@ -225,13 +215,6 @@ export default function PrivacyPage() {
               <strong>Security log</strong>: 180 days, then deleted automatically. Entries hold ids only, which no longer lead to
               you once your account is deleted.
             </li>
-            <li>
-              <strong>Early-access sign-ups</strong>: until you ask us to remove you, or until we no longer need them to contact
-              you about access.
-            </li>
-            <li>
-              <strong>Hashed IP addresses</strong> from the sign-up form: deleted automatically after an hour.
-            </li>
           </ul>
           <p>
             Copies in backups may remain for a limited time until those backups expire.{" "}
@@ -248,8 +231,8 @@ export default function PrivacyPage() {
           <p>
             Each person&apos;s data is kept in their own workspace, and every request is checked against the signed-in person
             before any data is read or changed. Platform tokens are encrypted with AES-256-GCM before they&apos;re stored. Sign-in
-            is with Google and invite-only; session cookies are signed and httpOnly, and you can sign out of every device at once
-            in Settings. The app is served over HTTPS with strict security headers, including a Content Security Policy and a
+            is with Google only; session cookies are signed and httpOnly, and you can sign out of every device at once in
+            Settings. The app is served over HTTPS with strict security headers, including a Content Security Policy and a
             ban on being framed by other sites.
           </p>
           <p>

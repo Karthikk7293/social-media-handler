@@ -33,7 +33,7 @@ export function Hero({ secondary }: { secondary: { href: string; label: string }
               Get started
               <ArrowRight className="size-4" aria-hidden />
             </Link>
-            {/* A plain link: the demo entry sets a cookie, so it must only run when clicked, never on prefetch. */}
+            {/* The interactive demo: sample data, nothing saved. */}
             <a href={secondary.href} className={buttonClass("secondary", "md", "h-11 px-5 text-[15px]")}>
               {secondary.label}
             </a>

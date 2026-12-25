@@ -4,17 +4,18 @@ import { notFound, redirect } from "next/navigation";
 import { config, flags } from "../env";
 import { trustedScope, type WorkspaceScope } from "../db/scope";
 import { findUserById } from "../repositories/users";
-import { can, resolveViewer, type DemoViewer, type Permission, type UserViewer, type Viewer } from "./access";
-import { hasDemoCookie, readSessionClaims } from "./session";
+import { can, resolveViewer, type Permission, type SetupViewer, type UserViewer, type Viewer } from "./access";
+import { readSessionClaims } from "./session";
 
-export type { DemoViewer, Permission, UserViewer, Viewer };
+export type { Permission, SetupViewer, UserViewer, Viewer };
 
 /**
  * The front door of the data access layer. Every page, server action, route
  * handler and service that reads or writes workspace data starts here.
  *
- * - Pages and server components: requireViewer() / requirePermission(),
- *   which redirect to /login.
+ * - Pages and server components: requireUser() / requirePermission().
+ *   Signed-out visitors go to the interactive demo (/demo), or to /login for
+ *   Setup.
  * - Server actions and API routes: authorize(), which throws
  *   UnauthorizedError / ForbiddenError (turn them into a 401/403 or an
  *   ActionResult error).
@@ -28,7 +29,7 @@ export type { DemoViewer, Permission, UserViewer, Viewer };
  */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const live = flags.live();
-  if (!live) return resolveViewer({ live, claims: null, user: null, demoCookie: false, lists: lists() });
+  if (!live) return resolveViewer({ live, claims: null, user: null, lists: lists() });
 
   const claims = await readSessionClaims();
   let user = null;
@@ -41,12 +42,12 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       throw err;
     }
   }
-  return resolveViewer({ live, claims, user, demoCookie: await hasDemoCookie(), lists: lists() });
+  return resolveViewer({ live, claims, user, lists: lists() });
 });
 
 function lists() {
   const c = config();
-  return { adminEmails: c.adminEmails, allowedEmails: c.allowedEmails };
+  return { adminEmails: c.adminEmails };
 }
 
 /** The signed-in user's own workspace. */
@@ -56,23 +57,21 @@ export function scopeOf(viewer: UserViewer): WorkspaceScope {
 
 /* ---------- Pages and server components ---------- */
 
-/** Anyone who may see the app (a user or a demo viewer); everyone else goes to /login. */
-export async function requireViewer(): Promise<Viewer> {
+/**
+ * A signed-in user, for every workspace page. Anyone else sees the
+ * interactive demo instead (proxy.ts sends them there first, with the page
+ * they asked for as ?next=, so they come back to it after signing in).
+ */
+export async function requireUser(): Promise<UserViewer> {
+  const viewer = await getViewer();
+  if (viewer?.kind !== "user") redirect("/demo");
+  return viewer;
+}
+
+/** A page with its own permission (Setup). Others get the 404 page, so the page's existence isn't confirmed. */
+export async function requirePermission(permission: Permission): Promise<Viewer> {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
-  return viewer;
-}
-
-/** A page only a signed-in user (not a demo viewer) can use. */
-export async function requireUserViewer(): Promise<UserViewer> {
-  const viewer = await requireViewer();
-  if (viewer.kind !== "user") redirect("/login");
-  return viewer;
-}
-
-/** A page with its own permission (Setup, Sign-ups). Others get the 404 page, so the page's existence isn't confirmed. */
-export async function requirePermission(permission: Permission): Promise<Viewer> {
-  const viewer = await requireViewer();
   if (!can(viewer, permission)) notFound();
   return viewer;
 }
@@ -93,24 +92,20 @@ export class ForbiddenError extends Error {
   }
 }
 
-export type Authorized =
-  | { viewer: UserViewer; user: UserViewer; scope: WorkspaceScope; demo: false }
-  | { viewer: DemoViewer; user: null; scope: null; demo: true };
+export interface Authorized {
+  viewer: UserViewer;
+  user: UserViewer;
+  scope: WorkspaceScope;
+}
 
 /**
  * For actions and route handlers (treat each as a public endpoint). Throws
- * UnauthorizedError when nobody is signed in, ForbiddenError when the viewer
- * lacks `permission`. Demo viewers pass "workspace:write" checks with
- * demo: true, so the action can answer with a simulated success and save
- * nothing.
+ * UnauthorizedError unless a user is signed in, ForbiddenError when they lack
+ * `permission`. The scope is always the user's own workspace.
  */
 export async function authorize(permission: Permission = "workspace:read"): Promise<Authorized> {
   const viewer = await getViewer();
-  if (!viewer) throw new UnauthorizedError();
-  if (viewer.kind === "demo") {
-    if (permission !== "workspace:read" && permission !== "workspace:write" && !can(viewer, permission)) throw new ForbiddenError();
-    return { viewer, user: null, scope: null, demo: true };
-  }
+  if (viewer?.kind !== "user") throw new UnauthorizedError();
   if (!can(viewer, permission)) throw new ForbiddenError();
-  return { viewer, user: viewer, scope: scopeOf(viewer), demo: false };
+  return { viewer, user: viewer, scope: scopeOf(viewer) };
 }

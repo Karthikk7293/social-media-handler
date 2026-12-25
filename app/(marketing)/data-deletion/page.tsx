@@ -25,8 +25,8 @@ export default function DataDeletionPage() {
             <li>Type your email address to confirm, then choose Delete everything.</li>
           </ol>
           <p>
-            Your account and your whole workspace are deleted straight away, and you&apos;re signed out on every device. If
-            you&apos;re still invited, you can sign in again later and start with an empty workspace.
+            Your account and your whole workspace are deleted straight away, and you&apos;re signed out on every device. You
+            can sign up again later and start with an empty workspace.
           </p>
         </>
       ),
@@ -83,8 +83,8 @@ export default function DataDeletionPage() {
         <>
           <p>
             If you can&apos;t sign in any more, or want only part of your data deleted, <ContactLink info={info} />. Tell us which
-            accounts or data to delete, or ask us to delete everything. For an early-access sign-up, write from the email address
-            you joined with.
+            accounts or data to delete, or ask us to delete everything. Write from the email address you sign in with, so we can
+            find your account.
           </p>
           {info.contactEmail ? null : (
             <p>
@@ -113,9 +113,8 @@ export default function DataDeletionPage() {
           <ul>
             <li>every connected account, its tokens and its analytics;</li>
             <li>the posts, drafts and schedules you created, and the media you uploaded;</li>
-            <li>your inbox read and replied markers;</li>
-            <li>your workspace and your user record (name, email address and profile picture); and</li>
-            <li>your early-access sign-up, if you joined the list with the same email address.</li>
+            <li>your inbox read and replied markers; and</li>
+            <li>your workspace and your user record (name, email address and profile picture).</li>
           </ul>
           <p>
             Posts already published to Instagram, Facebook, YouTube or X stay on those platforms. Delete them there if you want
@@ -134,7 +133,6 @@ export default function DataDeletionPage() {
               Copies in database backups, if there are any, remain for a limited time until those backups expire. We don&apos;t
               restore deleted data from them except to recover from an incident.
             </li>
-            <li>Hashed IP addresses from the sign-up form are deleted automatically within an hour.</li>
             <li>
               Security log entries (the time, the event and random ids, never your email or content), including one recording
               the deletion, are deleted automatically after 180 days.

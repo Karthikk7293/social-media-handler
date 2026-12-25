@@ -4,9 +4,8 @@ import { config } from "../env";
 import { SESSION_DAYS, cookieNames, signSession, verifySession, type SessionClaims } from "./token";
 
 /**
- * The cookies: the signed session, and the "Try the demo" marker. Only
- * server/auth uses this; everything else asks server/auth/viewer.ts who is
- * calling.
+ * The signed session cookie. Only server/auth uses this; everything else asks
+ * server/auth/viewer.ts who is calling.
  */
 
 const secure = () => process.env.NODE_ENV === "production";
@@ -39,27 +38,9 @@ export async function startSession(claims: SessionClaims): Promise<void> {
     path: "/",
     maxAge: SESSION_DAYS * 86_400,
   });
-  // A signed-in person is never also a demo visitor.
-  clearCookie(jar, cookieNames().demo);
 }
 
 export async function endSession(): Promise<void> {
   const jar = await cookies();
   clearCookie(jar, cookieNames().session);
-}
-
-/** "Try the demo": grants sample data only, so it needs no signature. */
-export async function hasDemoCookie(): Promise<boolean> {
-  const jar = await cookies();
-  return jar.get(cookieNames().demo)?.value === "1";
-}
-
-export async function startDemo(): Promise<void> {
-  const jar = await cookies();
-  jar.set(cookieNames().demo, "1", { httpOnly: true, secure: secure(), sameSite: "lax", path: "/", maxAge: 86_400 });
-}
-
-export async function endDemo(): Promise<void> {
-  const jar = await cookies();
-  clearCookie(jar, cookieNames().demo);
 }

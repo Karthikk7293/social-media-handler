@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CircleAlert, CircleCheck, X } from "lucide-react";
 import { safeErrorText } from "@/server/platforms/google-x-mapping";
-import { EARLY_ACCESS_HREF, SIGN_IN_TO_CONNECT_HREF, setupHref, type AccountsAudience } from "@/lib/accounts-ui";
+import { setupHref, type AccountsAudience } from "@/lib/accounts-ui";
 import { PLATFORM_INFO, isPlatform } from "@/lib/platforms/meta";
 import type { Platform } from "@/lib/types";
 
@@ -66,17 +66,6 @@ export function noticeFrom(
     case "demo":
       // A signed-in user only gets here from an old link.
       if (opts.audience === "user") return null;
-      if (opts.audience === "visitor") {
-        return {
-          tone: "bad",
-          title: "Sign in to connect your accounts.",
-          body: "The demo only shows sample data, so nothing can be connected here.",
-          links: [
-            { href: SIGN_IN_TO_CONNECT_HREF, label: "Sign in" },
-            { href: EARLY_ACCESS_HREF, label: "Join early access" },
-          ],
-        };
-      }
       return {
         tone: "bad",
         title: "Accounts can't be connected in the demo workspace.",

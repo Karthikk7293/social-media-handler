@@ -13,8 +13,8 @@ import type { AccountId, ConnectedAccountView, Platform, PlatformMode, Workspace
  * itself, so the Demo badges and the data underneath always agree.
  *
  * `storage` is true only for a signed-in user: their own workspace is saved
- * for real. A demo viewer (the app isn't set up yet, or a visitor trying the
- * demo) gets sample data everywhere, even when the app is live.
+ * for real. Before the app is set up there's no user, so the shell (only
+ * Setup is open then) gets sample accounts.
  *
  * A platform is live once at least one real account is connected; every
  * connected account of that platform is then live. Until then the platform

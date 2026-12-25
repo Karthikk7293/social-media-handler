@@ -8,7 +8,7 @@ import { clearAnalyticsCache } from "@/server/services/analytics";
 import { syncAccountMetrics, syncErrorMessage } from "@/server/services/analytics-sync";
 import { clearInboxCache } from "@/server/services/inbox";
 import { can } from "@/server/auth/access";
-import { ForbiddenError, UnauthorizedError, authorize, type Authorized, type DemoViewer } from "@/server/auth/viewer";
+import { ForbiddenError, UnauthorizedError, authorize, type Authorized } from "@/server/auth/viewer";
 import type { WorkspaceScope } from "@/server/db/scope";
 import { config, flags } from "@/server/env";
 import { safeErrorText } from "@/server/platforms/google-x-mapping";
@@ -20,7 +20,6 @@ import type { AccountId, ActionResult, ConnectedAccountView, Platform } from "@/
  * validates the account id, checks who is calling, and only ever finds,
  * syncs or removes accounts inside the caller's workspace (the repository
  * filters by it, so an id from another workspace is simply "not connected").
- * Demo viewers get `{ ok: true, demo: true }` and nothing changes.
  */
 
 const INVALID_ID = "That account id isn't valid.";
@@ -38,12 +37,6 @@ const accountIdInput = z
     }
     return { id: value, platform };
   });
-
-function demoMessage(viewer: DemoViewer): string {
-  return viewer.reason === "visitor"
-    ? "This is the demo, so nothing changed. Sign in to connect and manage your own accounts."
-    : "This is the demo workspace, so nothing changed. Add your keys on the Setup page to connect real accounts.";
-}
 
 async function authorizeWrite(): Promise<Authorized | { error: string }> {
   try {
@@ -69,7 +62,6 @@ export async function disconnectAccountAction(accountId: unknown): Promise<Actio
   if (!input.success) return { ok: false, error: INVALID_ID };
   const auth = await authorizeWrite();
   if ("error" in auth) return { ok: false, error: auth.error };
-  if (auth.demo) return { ok: true, demo: true, message: demoMessage(auth.viewer) };
   const { user, scope } = auth;
   const { id, platform } = input.data;
 
@@ -95,7 +87,6 @@ export async function syncAccountAction(accountId: unknown): Promise<ActionResul
   if (!input.success) return { ok: false, error: INVALID_ID };
   const auth = await authorizeWrite();
   if ("error" in auth) return { ok: false, error: auth.error };
-  if (auth.demo) return { ok: true, demo: true, message: demoMessage(auth.viewer) };
   const { user, scope } = auth;
   const { id, platform } = input.data;
   // App keys and paid X reads are set on the Setup page, which only admins can open.

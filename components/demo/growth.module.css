@@ -1,0 +1,666 @@
+/*
+ * "Measure" demo: controls, three headline numbers and the views-per-day chart.
+ * Colours come from the --smh-* tokens on the demo stage (demo.module.css). Motion is transform, opacity and
+ * stroke-dashoffset only, eased with --smh-ease; all of it stops for reduced motion.
+ */
+
+.demo {
+  container-type: inline-size;
+  padding: 18px 20px 20px;
+  color: var(--smh-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---- Controls: one row above everything they scope, wrapping when narrow ---------------- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+.platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--smh-line);
+  border-radius: 999px;
+  color: var(--smh-muted);
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: transform 0.18s var(--smh-ease);
+}
+.chip:has(svg) {
+  padding-left: 7px;
+}
+/* Hover is a wash that fades in, so only opacity animates. */
+.chip::before,
+.tableToggle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--smh-surface-3);
+  opacity: 0;
+  transition: opacity 0.2s var(--smh-ease);
+}
+.chip:hover,
+.tableToggle:hover {
+  color: var(--smh-text);
+}
+.chip:hover::before,
+.tableToggle:hover::before {
+  opacity: 1;
+}
+.chip:active {
+  transform: scale(0.96);
+}
+.chip[aria-pressed="true"] {
+  border-color: rgba(106, 165, 245, 0.55);
+  background: var(--smh-accent-soft);
+  color: var(--smh-text);
+}
+.chip[aria-pressed="true"]::before {
+  background: rgba(106, 165, 245, 0.1);
+}
+.chip[aria-pressed="true"] svg {
+  animation: iconPop 0.4s var(--smh-ease);
+}
+
+.periods {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  border: 1px solid var(--smh-line);
+  border-radius: 999px;
+  background: var(--smh-surface);
+}
+/* The pill behind the chosen period slides between the three. */
+.periodThumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 3);
+  border: 1px solid rgba(106, 165, 245, 0.55);
+  border-radius: 999px;
+  background: var(--smh-accent-soft);
+  transform: translateX(calc(var(--index, 1) * 100%));
+  transition: transform 0.38s var(--smh-ease);
+}
+.period {
+  position: relative;
+  z-index: 1;
+  min-height: 26px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  color: var(--smh-muted);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.period:hover,
+.period[aria-pressed="true"] {
+  color: var(--smh-text);
+}
+
+.chip:focus-visible,
+.period:focus-visible,
+.plot:focus-visible,
+.tableToggle:focus-visible,
+.tableWrap:focus-visible {
+  outline: 2px solid var(--smh-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Headline numbers ------------------------------------------------------------------ */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 0;
+}
+.card {
+  position: relative;
+  min-width: 0;
+  padding: 12px 14px 13px;
+  border: 1px solid var(--smh-line);
+  border-radius: 10px;
+  background: var(--smh-surface-2);
+  overflow: hidden;
+}
+/* A light that runs along the top edge on hover. */
+.card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--smh-accent), transparent);
+  opacity: 0;
+  transform: scaleX(0.3);
+  transition:
+    opacity 0.3s var(--smh-ease),
+    transform 0.5s var(--smh-ease);
+}
+.card:hover::before {
+  opacity: 0.85;
+  transform: scaleX(1);
+}
+.cardLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--smh-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.metricIcon {
+  flex: none;
+  fill: none;
+  stroke: var(--smh-subtle);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.value {
+  margin: 6px 0 0;
+  color: var(--smh-text);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.delta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  animation: deltaIn 0.4s var(--smh-ease) both;
+}
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.change[data-direction="up"] {
+  color: var(--smh-good);
+}
+.change[data-direction="down"] {
+  color: var(--smh-bad);
+}
+.change[data-direction="flat"] {
+  color: var(--smh-muted);
+}
+.arrow {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.versus {
+  color: var(--smh-subtle);
+  white-space: nowrap;
+}
+
+/* ---- The chart --------------------------------------------------------------------------- */
+
+.chart {
+  margin-top: 14px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--smh-line);
+  border-radius: 12px;
+  background: var(--smh-surface-2);
+}
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.chartTitle {
+  color: var(--smh-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.chartScope {
+  color: var(--smh-muted);
+  font-size: 12px;
+}
+.range {
+  color: var(--smh-subtle);
+  font-family: var(--demo-mono);
+  font-size: 11px;
+}
+
+.plot {
+  position: relative;
+  margin-top: 8px;
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  animation: fadeIn 0.4s var(--smh-ease) both;
+}
+.grid line {
+  stroke: var(--smh-line);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.grid .baseline {
+  stroke: var(--smh-line-strong);
+}
+.tick {
+  fill: var(--smh-subtle);
+  font-family: var(--demo-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.dates {
+  animation: fadeIn 0.4s var(--smh-ease) both;
+}
+
+.fillTop {
+  stop-color: var(--smh-accent);
+  stop-opacity: 0.18;
+}
+.fillBottom {
+  stop-color: var(--smh-accent);
+  stop-opacity: 0;
+}
+.line,
+.ghostLine {
+  fill: none;
+  stroke: var(--smh-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* pathLength is 1, so a dash of 1 is the whole line and the offset draws it from the left. */
+.line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.endDot {
+  fill: var(--smh-accent);
+  stroke: var(--smh-surface-2);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.endHalo {
+  fill: none;
+  stroke: var(--smh-accent);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Before the chart scrolls into view: nothing drawn yet. */
+.plot[data-state="waiting"] .line {
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.plot[data-state="waiting"] .area,
+.plot[data-state="waiting"] .endDot {
+  opacity: 0;
+}
+/* In view, and again after every change: the line draws, then the fill and the last day. */
+.plot[data-state="drawn"] .line {
+  animation: draw 0.9s var(--smh-ease) both;
+}
+.plot[data-state="drawn"] .area {
+  animation: fadeIn 0.55s var(--smh-ease) 0.55s both;
+}
+.plot[data-state="drawn"] .endDot {
+  animation: pop 0.45s var(--smh-ease) 0.82s both;
+}
+.plot[data-state="drawn"] .endHalo {
+  animation: halo 1.8s var(--smh-ease) 1.1s 3;
+}
+
+/* The line being replaced fades out under the new one. */
+.ghost {
+  animation: fadeOut 0.4s var(--smh-ease) both;
+}
+.ghostLine {
+  opacity: 0.6;
+}
+
+/* Hover and keyboard: crosshair, marker and tooltip glide between days. */
+.hover {
+  animation: fadeIn 0.15s var(--smh-ease) both;
+}
+.crosshair {
+  stroke: var(--smh-muted);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  transition: transform 0.14s var(--smh-ease);
+}
+.marker {
+  fill: var(--smh-accent);
+  stroke: var(--smh-surface-2);
+  stroke-width: 2;
+  transition: transform 0.14s var(--smh-ease);
+}
+.tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  width: 158px;
+  padding: 8px 10px;
+  border: 1px solid var(--smh-line-strong);
+  border-radius: 8px;
+  background: var(--smh-surface-3);
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  transition: transform 0.14s var(--smh-ease);
+  animation: fadeIn 0.18s var(--smh-ease) both;
+}
+.tipDate {
+  color: var(--smh-subtle);
+  font-family: var(--demo-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+.tipValue {
+  color: var(--smh-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.tipValue span {
+  color: var(--smh-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.tipChange {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* ---- The table view ---------------------------------------------------------------------- */
+
+.tableToggle {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin-top: 8px;
+  padding: 4px 11px 4px 8px;
+  border: 1px solid var(--smh-line);
+  border-radius: 8px;
+  color: var(--smh-muted);
+  font-size: 12px;
+  line-height: 1;
+}
+.chevron {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.25s var(--smh-ease);
+}
+.tableToggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+.tableWrap {
+  max-height: 208px;
+  margin-top: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--smh-line);
+  border-radius: 8px;
+  animation: openIn 0.3s var(--smh-ease) both;
+}
+.tableWrap[hidden] {
+  display: none;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  padding: 5px 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.table th:first-child {
+  text-align: left;
+}
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--smh-surface-3);
+  color: var(--smh-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.table tbody th {
+  color: var(--smh-muted);
+  font-family: var(--demo-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.table tbody td {
+  color: var(--smh-text);
+}
+.table tbody tr + tr > * {
+  border-top: 1px solid var(--smh-line);
+}
+.table tbody tr[data-active] > * {
+  background: var(--smh-accent-soft);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Narrow: the numbers stack as rows, the chart gets shorter (set in the component) ----- */
+
+@container (max-width: 460px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    padding: 10px 12px;
+  }
+  .cardLabel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .value {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin: 0;
+    font-size: 21px;
+    text-align: right;
+  }
+  .delta {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 2px;
+  }
+  .chart {
+    padding: 12px 10px 10px;
+  }
+  .chip {
+    padding-inline: 10px;
+  }
+  .chip:has(svg) {
+    padding-left: 6px;
+  }
+  .period {
+    padding-inline: 9px;
+  }
+}
+
+@media (max-width: 480px) {
+  .demo {
+    padding: 14px 12px 16px;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes halo {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+@keyframes deltaIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes openIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes iconPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo *,
+  .demo *::before,
+  .demo *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .plot .line {
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+  .plot .area,
+  .plot .endDot {
+    opacity: 1 !important;
+  }
+  .endHalo,
+  .ghost {
+    display: none;
+  }
+}

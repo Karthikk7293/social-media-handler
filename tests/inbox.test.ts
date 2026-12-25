@@ -9,7 +9,6 @@ import {
   DEFAULT_FILTER,
   INBOX_ID_PATTERN,
   REPLY_TARGET_PATTERN,
-  SIGN_IN_TO_INBOX,
   filterInbox,
   idsOnAccounts,
   inboxFixHref,
@@ -345,17 +344,9 @@ describe("ownership", () => {
 });
 
 describe("fix links", () => {
-  it("sends a demo visitor to sign in, and the unconfigured demo to Setup", () => {
-    assert.equal(SIGN_IN_TO_INBOX, "/login?next=%2Finbox");
-    for (const state of ["demo", "needs-app-keys", "not-connected", "connected"] as const) {
-      assert.equal(inboxFixHref(state, { kind: "demo", reason: "visitor" }), SIGN_IN_TO_INBOX);
-      assert.equal(inboxFixHref(state, { kind: "demo", reason: "setup" }), "/setup");
-    }
-  });
-
   it("sends users to Accounts, and only admins to Setup for missing app keys", () => {
-    const admin = { kind: "user", admin: true } as const;
-    const member = { kind: "user", admin: false } as const;
+    const admin = { admin: true };
+    const member = { admin: false };
     assert.equal(inboxFixHref("not-connected", admin), "/accounts");
     assert.equal(inboxFixHref("connected", member), "/accounts");
     assert.equal(inboxFixHref("needs-app-keys", admin), "/setup");
@@ -365,7 +356,6 @@ describe("fix links", () => {
   it("picks one link for the header badge from the demo platforms", () => {
     assert.equal(summaryFixHref([{ live: false, fixHref: "/accounts" }, { live: true, fixHref: "/setup" }]), "/accounts");
     assert.equal(summaryFixHref([{ live: false, fixHref: "/accounts" }, { live: false, fixHref: "/setup" }]), "/setup");
-    assert.equal(summaryFixHref([{ live: false, fixHref: SIGN_IN_TO_INBOX }]), SIGN_IN_TO_INBOX);
     assert.equal(summaryFixHref([]), "/accounts");
   });
 });

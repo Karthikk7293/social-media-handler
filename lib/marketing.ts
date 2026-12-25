@@ -3,7 +3,7 @@
 export interface MarketingLink {
   href: string;
   label: string;
-  /** Render as a plain <a>, never prefetched: for route handlers with side effects, like /demo setting its cookie. */
+  /** Render as a plain <a>, never prefetched: for route handlers with side effects, which must only run when clicked. */
   plain?: boolean;
 }
 
@@ -22,14 +22,15 @@ export const FOOTER_GROUPS: { title: string; links: MarketingLink[] }[] = [
       { href: "/#how-it-works", label: "How it works" },
       { href: "/pricing", label: "Pricing" },
       { href: "/faq", label: "FAQ" },
-      { href: "/demo", label: "Try the demo", plain: true },
+      // The interactive demo: a page with sample data, nothing saved, so a normal (prefetched) link is fine.
+      { href: "/demo", label: "Try the demo" },
     ],
   },
   {
     title: "Account",
     links: [
       { href: "/login", label: "Sign in" },
-      { href: "/signup", label: "Get early access" },
+      { href: "/signup", label: "Sign up free" },
     ],
   },
   {

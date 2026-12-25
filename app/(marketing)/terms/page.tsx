@@ -22,8 +22,7 @@ export default function TermsPage() {
         <>
           <p>
             These terms are an agreement between you and {operator} (&ldquo;we&rdquo;, &ldquo;us&rdquo;), who runs {SITE_NAME}{" "}
-            (the &ldquo;service&rdquo;). By signing in, joining the early-access list or otherwise using the service, you agree to
-            them.
+            (the &ldquo;service&rdquo;). By signing up, signing in or otherwise using the service, you agree to them.
           </p>
           <p>
             If you use the service for a company or another organisation, you agree on its behalf and confirm that you&apos;re
@@ -46,10 +45,11 @@ export default function TermsPage() {
           <p>
             It works through the official APIs of Instagram, Facebook, YouTube and X, so what it can do depends on what each
             platform allows. Platforms change their APIs and rules, and features may change, pause or stop working as a result.
+            For example, until Meta has reviewed the service, you may not be able to connect Instagram and Facebook accounts.
           </p>
           <p>
             Until an account or service is connected, parts of the app show sample data marked Demo. Nothing in demo mode is
-            saved or posted.
+            saved or posted. The same goes for the interactive demo, which anyone can try without signing in.
           </p>
         </>
       ),
@@ -61,15 +61,11 @@ export default function TermsPage() {
         <>
           <p>You must be at least 18 years old to use the service.</p>
           <p>
-            You sign in with Google. Sign-in is invite-only for now, so only invited email addresses can sign in, and each person
-            gets their own private workspace. Keep your Google account secure: you&apos;re responsible for what happens under your sign-in. Tell us straight away if you think someone
-            has used it without your permission.
+            You sign up and sign in with Google. Anyone with a Google account can sign up, and your first sign-in creates your
+            account and one private workspace for you. Keep your Google account secure: you&apos;re responsible for what happens
+            under your sign-in. Tell us straight away if you think someone has used it without your permission.
           </p>
-          <p>
-            Joining the early-access list doesn&apos;t create an account or give you access. Accounts open in stages, and
-            we&apos;ll email you when yours is ready. You can delete your account and everything in your workspace at any time
-            under Settings in the app.
-          </p>
+          <p>You can delete your account and everything in your workspace at any time under Settings in the app.</p>
         </>
       ),
     },
@@ -148,8 +144,9 @@ export default function TermsPage() {
       body: (
         <>
           <p>
-            The <Link href="/pricing">pricing page</Link> lists Free, Pro and Enterprise plans. Paid plans aren&apos;t billed yet:
-            picking a plan only puts you on the early-access list, and nothing is charged.
+            The <Link href="/pricing">pricing page</Link> lists Free, Pro and Enterprise plans. Paid plans aren&apos;t billed yet.
+            Everyone starts on Free with every feature open, because plan limits aren&apos;t enforced yet. Choosing Pro only
+            signs you up, and nothing is charged. For Enterprise, <ContactLink info={info} />.
           </p>
           <p>
             Before we charge for anything, we&apos;ll show you the price and the billing terms, and you&apos;ll decide whether to go

@@ -10,7 +10,7 @@ const freeIncludes = new Intl.ListFormat("en", { type: "conjunction" }).format(
 export const PRICING_FAQ: FaqItem[] = [
   {
     q: "Will I be charged when I pick a plan?",
-    a: "No. Billing isn't live yet, so picking a plan adds you to the early-access list for it and nothing is charged. The prices here are what we plan to charge, and you'll see the final price before you pay anything.",
+    a: "No. Billing isn't live yet. Everyone starts on Free with every feature open, because plan limits aren't enforced yet, and choosing Pro just signs you up. The prices here are what we plan to charge, and we'll show you the terms and the final price before anything is ever charged.",
   },
   {
     q: "Can I change plans later?",

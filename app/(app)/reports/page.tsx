@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import type { MetricTotals, PeriodSummary } from "@/lib/analytics/aggregate";
 import { getReport, type AccountSeries } from "@/server/services/analytics";
-import { requireViewer } from "@/server/auth/viewer";
+import { requireUser } from "@/server/auth/viewer";
 import { formatDayLong, formatNumber, formatPercent } from "@/lib/format";
 import { isPlatform, PLATFORM_INFO, PLATFORMS } from "@/lib/platforms/meta";
 import { parseRange } from "@/lib/range";
@@ -69,7 +69,7 @@ function AccountCell({ series }: { series: AccountSeries }) {
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireViewer();
+  await requireUser();
   const sp = await searchParams;
   const range = parseRange(sp.range);
   const platformParam = first(sp.platform);

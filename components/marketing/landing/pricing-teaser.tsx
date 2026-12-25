@@ -14,7 +14,7 @@ export function PricingTeaser() {
           id="pricing-teaser-title"
           eyebrow="Pricing"
           title="Start free, upgrade when you post every day"
-          lead="Billing isn't live yet: picking a plan adds you to the early-access list, and nothing is charged."
+          lead="Billing isn't live yet: everyone starts on Free with every feature open, and nothing is charged."
           className="reveal"
         />
         <ul className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">

@@ -27,12 +27,12 @@ export function googleSiteVerification(): string | undefined {
 }
 
 /** When the public pages last changed meaningfully (the sitemap's lastmod). Bump it with real content changes. */
-export const SITE_CONTENT_UPDATED = "2026-12-25";
+export const SITE_CONTENT_UPDATED = "2026-12-26";
 /** The same date as LEGAL_EFFECTIVE_DATE, for the sitemap. */
-export const LEGAL_UPDATED = "2026-12-23";
+export const LEGAL_UPDATED = "2026-12-26";
 
 /** Shown on the legal pages. Set these in the environment before going public. */
-export const LEGAL_EFFECTIVE_DATE = "December 23, 2026";
+export const LEGAL_EFFECTIVE_DATE = "December 26, 2026";
 
 export interface LegalInfo {
   /** Who runs the service (a person or a company). */

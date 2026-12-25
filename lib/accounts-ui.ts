@@ -11,23 +11,16 @@ import type { Platform, PlatformState, WorkspaceMode } from "./types.ts";
 
 /**
  * Who is looking at the Accounts page and the pop-up:
- * - "setup": the app isn't configured yet, so everyone gets the demo; the
- *   way forward is adding keys on the Setup page.
- * - "visitor": the app is live and a signed-out visitor chose "Try the demo";
- *   the way forward is signing in (or asking for early access), never OAuth.
+ * - "setup": the app isn't configured yet (only the Setup page is open); the
+ *   way forward is adding keys there.
  * - "user": a signed-in person with their own workspace.
+ * Signed-out visitors never get here: they see the interactive demo.
  */
-export type AccountsAudience = "setup" | "visitor" | "user";
+export type AccountsAudience = "setup" | "user";
 
-export function accountsAudience(mode: Pick<WorkspaceMode, "auth" | "storage">): AccountsAudience {
-  if (mode.storage) return "user";
-  return mode.auth ? "visitor" : "setup";
+export function accountsAudience(mode: Pick<WorkspaceMode, "storage">): AccountsAudience {
+  return mode.storage ? "user" : "setup";
 }
-
-/** Sign in and come back to the Accounts page. */
-export const SIGN_IN_TO_CONNECT_HREF = "/login?next=%2Faccounts";
-/** Sign-in is invite-only for now: everyone else asks for early access. */
-export const EARLY_ACCESS_HREF = "/signup";
 
 /** The Setup page (admins, or everyone while the app isn't configured), at a platform's card when given. */
 export function setupHref(platform?: Platform): string {
@@ -147,15 +140,6 @@ function noticeFor(audience: AccountsAudience): AddAccountNotice | null {
         body: "Add sign-in, MongoDB and the encryption key, then connect your real accounts here.",
         links: [{ href: setupHref(), label: "Add your keys to go live" }],
       };
-    case "visitor":
-      return {
-        title: "You're trying the demo, so connecting is off.",
-        body: "Sign in to connect your own accounts. No invite yet? Join early access.",
-        links: [
-          { href: SIGN_IN_TO_CONNECT_HREF, label: "Sign in" },
-          { href: EARLY_ACCESS_HREF, label: "Join early access" },
-        ],
-      };
     case "user":
       return null;
   }
@@ -163,7 +147,6 @@ function noticeFor(audience: AccountsAudience): AddAccountNotice | null {
 
 function descriptionFor(audience: AccountsAudience, connected: number): string {
   if (audience === "setup") return "Instagram, Facebook Pages, YouTube and X, several accounts each. Connecting starts once the workspace is live.";
-  if (audience === "visitor") return "Instagram, Facebook Pages, YouTube and X, several accounts each. Sign in to connect your own.";
   return connected > 0
     ? `${connected} ${connected === 1 ? "account" : "accounts"} connected. Add as many as you manage; each one syncs and can be removed on its own.`
     : "Connect the Instagram, Facebook Pages, YouTube and X accounts you manage. You can add several per platform.";

@@ -1,5 +1,5 @@
 import "server-only";
-import { requireUserViewer, scopeOf } from "../auth/viewer";
+import { requireUser, scopeOf } from "../auth/viewer";
 import { getWorkspace, workspaceDisplayName } from "../repositories/workspaces";
 
 /** What the Workspace & privacy page shows about the signed-in user's workspace. */
@@ -9,9 +9,9 @@ export interface WorkspaceSettings {
   createdAt: string | null;
 }
 
-/** The signed-in user's own workspace. Redirects to /login for anyone else, demo viewers included. */
+/** The signed-in user's own workspace. Anyone else sees the interactive demo instead. */
 export async function getWorkspaceSettings(): Promise<WorkspaceSettings> {
-  const user = await requireUserViewer();
+  const user = await requireUser();
   const workspace = await getWorkspace(scopeOf(user));
   return {
     name: workspace?.name ?? workspaceDisplayName(user.name, user.email),

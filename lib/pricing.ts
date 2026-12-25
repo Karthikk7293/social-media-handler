@@ -1,8 +1,9 @@
 /**
- * Plans shown on /pricing and /signup. Pure data, safe anywhere.
+ * Plans shown on /pricing; /signup?plan= names the one picked. Pure data, safe anywhere.
  *
- * Nothing here is enforced or billed yet: sign-in is invite-only, every
- * workspace is on the free plan, and billing is a later step. Prices are proposals; change them here only.
+ * Nothing here is enforced or billed yet: sign-up is open, every workspace
+ * starts on Free with every feature open, and choosing Pro just signs you up.
+ * Billing is a later step. Prices are proposals; change them here only.
  */
 
 export type PlanId = "free" | "pro" | "enterprise";
@@ -50,7 +51,8 @@ export const PLANS: Plan[] = [
     tagline: "For creators and small teams who post every day.",
     price: { USD: { monthly: 19, yearly: 15 }, INR: { monthly: 1299, yearly: 999 } },
     recommended: true,
-    cta: { label: "Start with Pro", href: "/signup?plan=pro" },
+    // Billing isn't live: this signs you up (on Free, every feature open), and nothing is charged.
+    cta: { label: "Choose Pro", href: "/signup?plan=pro" },
     highlights: [
       "15 social accounts",
       "Unlimited scheduled posts",
@@ -64,6 +66,7 @@ export const PLANS: Plan[] = [
     name: "Enterprise",
     tagline: "For agencies and brands with many accounts and people.",
     price: null,
+    // /signup?plan=enterprise shows how to contact us.
     cta: { label: "Talk to us", href: "/signup?plan=enterprise" },
     highlights: [
       "Unlimited social accounts",

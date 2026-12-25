@@ -6,28 +6,34 @@ action or a collection.
 
 ## The short version
 
-- Each person who signs in (Google) gets a **private workspace**: their own connected accounts, posts, analytics and
-  inbox state. Every stored document carries a `workspaceId`, and every query filters on it.
+- Sign-up is open: anyone with a Google account can sign in, and their first sign-in creates their user and a
+  **private workspace**: their own connected accounts, posts, analytics and inbox state. Every stored document
+  carries a `workspaceId`, and every query filters on it.
 - Every page, server action and API route asks one module, `server/auth/viewer.ts`, **who is calling** before it
-  touches data. The answer is a signed-in user, a demo viewer, or nobody.
+  touches data. The answer is a signed-in user, the `setup` viewer (the app isn't configured yet), or nobody.
 - Only repositories (`server/repositories/*`) talk to MongoDB, and each of their functions needs a `WorkspaceScope`
   that only the viewer module (or a background job reading a stored document) can create.
-- Until sign-in, MongoDB and the encryption key are configured, the whole app is an open demo with sample data.
-  Once live, signed-out visitors can still click **Try the demo** for read-only sample data.
+- Signed-out visitors get the **interactive demo** at `/demo`: a clickable walkthrough with a demo shop's sample data,
+  where nothing is saved or posted. Opening a workspace page while signed out lands there (Settings and Setup go to
+  /login), and signing in returns to the page.
+- Until sign-in, MongoDB and the encryption key are configured, nobody can sign in: everyone gets the interactive
+  demo, and only `/setup` (the configuration checklist) stays open.
 
 ## Folders and layers
 
 ```
 app/                       Routes. UI only: no MongoDB, no process.env.
   (marketing)/             Public site: landing, pricing, FAQ, legal. Static.
-  (auth)/                  Login and early-access sign-up.
+    demo/                  The interactive demo (/demo) for signed-out visitors: sample data, nothing saved.
+                           Its pieces live in components/demo/.
+  (auth)/                  Sign-in and sign-up, both with Google.
   (app)/                   The product: dashboard, analytics, reports, compose, calendar, posts, inbox,
-                           accounts, settings, and the admin-only setup and signups pages.
+                           accounts, settings, and the admin-only setup page. Signed-in users only (Setup is
+                           also open before the app is configured).
   actions/                 Server Actions: the app's own mutation API (forms and buttons call these).
                            workspace.ts renames and deletes a workspace.
   api/                     HTTP endpoints for outsiders: OAuth callbacks, QStash webhook, Vercel cron,
                            CSV export, upload signing.
-  demo/                    "Try the demo" entry.
 components/                React components. Client components get plain data (DTOs) as props.
 lib/                       Shared and browser-safe: types, formatting, validation, pricing, FAQ, and the
                            security headers (security-headers.ts, used by next.config.ts).
@@ -37,11 +43,12 @@ server/                    Server-only. Nothing here can be imported by a client
   db/                      MongoDB client (client.ts) and workspace scope (scope.ts).
   repositories/            One file per collection. The only code that queries MongoDB.
   services/                The data access layer pages and actions call: auth check, demo or real, DTOs.
-                           One per area: analytics, posts, publishing, inbox, media, workspace, waitlist.
+                           One per area: analytics, posts, publishing, inbox, media, workspace.
   platforms/               Instagram, Facebook, YouTube and X adapters behind one interface.
-  demo/                    Sample data for the demo.
+  demo/                    Sample data (the demo shop), for platforms that aren't connected yet.
   security/                Token encryption (AES-256-GCM).
-proxy.ts                   Optimistic redirect to /login before app pages render (cookies only).
+proxy.ts                   Optimistic redirect before app pages render (cookies only): to /demo, or to /login
+                           for Settings and Setup.
 ```
 
 The rule of thumb: **`app/` and `components/` decide what things look like; `server/services/` decides what data
@@ -53,9 +60,9 @@ Reading (a page):
 
 ```
 Browser ──▶ proxy.ts ─────────────▶ app/(app)/posts/page.tsx ──▶ server/services/posts.ts ──▶ server/repositories/posts.ts ──▶ MongoDB
-            cookie present?           requireViewer()               requireViewer() again          find({ workspaceId, … })
-            else → /login             renders DTOs                  demo? → sample data            docs → Post DTOs
-                                                                     user? → scope → repository
+            session cookie?           requireUser()                 requireUser() again            find({ workspaceId, … })
+            else → /demo?next=…       renders DTOs                  scope → repository             docs → Post DTOs
+                                                                     not connected? → sample data
 ```
 
 Writing (a button or form):
@@ -63,8 +70,8 @@ Writing (a button or form):
 ```
 Client component ──▶ app/actions/posts.ts ("use server") ──▶ service / repository ──▶ MongoDB
                       1. zod-validate the input
-                      2. authorize("workspace:write")  → user + scope, or demo: true, or 401
-                      3. demo → simulated success, nothing saved
+                      2. authorize("workspace:write")  → user + scope, or 401
+                      3. a sample (demo) item → demo: true, nothing saved or sent
                       4. scoped call, recordAudit(), revalidatePath()
                       5. return ActionResult (never a document, never a token)
 ```
@@ -95,31 +102,32 @@ the environment. The rules themselves are pure functions in `server/auth/access.
 
 | Viewer | When | Sees |
 | --- | --- | --- |
-| Demo, reason `setup` | The app isn't configured yet | Sample data everywhere, Setup guide |
-| Demo, reason `visitor` | Live app, signed out, clicked Try the demo | Sample data; nothing is saved |
-| User, role `member` | Signed in, email in `ALLOWED_EMAILS` | Their own workspace |
-| User, role `admin` | Signed in, email in `ADMIN_EMAILS` | Their own workspace, plus Setup and Sign-ups |
-| Nobody | Live app, signed out, no demo cookie | Redirected to /login (pages) or 401 (actions, API) |
+| `setup` | The app isn't configured yet (sign-in, MongoDB or the encryption key is missing) | Only /setup; every other app page shows the interactive demo |
+| User, role `member` | Signed in with Google (sign-up is open to anyone) | Their own workspace |
+| User, role `admin` | Signed in, email in `ADMIN_EMAILS` | Their own workspace, plus Setup |
+| Nobody | Live app, signed out | The interactive demo or /login (pages), 401 (actions, API) |
 
-A session only counts while the user record still exists, is active, matches the session's version ("sign out of
-every device" bumps it) and the email is still on the access lists. Removing someone from `ALLOWED_EMAILS` locks them
-out on their next request.
+A session only counts while the user record still exists, is active, and matches the session's version ("sign out
+of every device" bumps it) and email. Turning a user off locks them out on their next request.
 
-| Page | Nobody | Demo visitor | Member | Admin |
+| Page | `setup` | Nobody | Member | Admin |
 | --- | --- | --- | --- | --- |
-| Public site, /login, /signup, /demo | ✓ | ✓ | ✓ | ✓ |
-| Dashboard, analytics, reports, compose, calendar, posts, inbox, accounts | → /login | sample data | own data | own data |
-| /settings (workspace & privacy) | → /login | → /login | ✓ | ✓ |
-| /setup (keys checklist, names only) | → /login | 404 | 404 | ✓ |
-| /signups (early-access list) | → /login | 404 | 404 | ✓ |
+| Public site, /demo, /login, /signup | ✓ | ✓ | ✓ | ✓ |
+| Dashboard, analytics, reports, compose, calendar, posts, inbox, accounts | → /demo | → /demo | own data | own data |
+| /settings (workspace & privacy) | → /demo | → /login | ✓ | ✓ |
+| /setup (keys checklist, names only) | ✓ | → /login | 404 | ✓ |
 
-Before the app is configured, everyone is a `setup` demo viewer and /setup is open: it's how the owner configures
-it, and it only ever shows variable names and whether each is set.
+Redirects carry the page that was asked for as `?next=`, so signing in brings the visitor back to it. Inside a
+workspace, platforms that aren't connected or configured yet show sample data marked Demo.
+
+Before the app is configured, everyone is the `setup` viewer. Nobody can sign in, so the app pages show the
+interactive demo and only /setup is open: it's how the owner configures the app, and it only ever shows variable
+names and whether each is set.
 
 Checks happen in three places, on purpose:
 
 1. `proxy.ts`: optimistic. Reads cookies only, so it saves a render but can't see the database.
-2. Pages call `requireViewer()` / `requirePermission()`.
+2. Pages call `requireUser()` / `requirePermission()`.
 3. Services and actions check again. This is the check that matters: layouts don't re-run on every navigation, and
    a page that forgets its check still can't get data from a service.
 
@@ -149,14 +157,15 @@ database.
 | `metrics_daily` | Daily numbers per account | `workspaceId` |
 | `inbox_state` | Read and replied marks for inbox items | `workspaceId` |
 | `audit_log` | Sign-ins, connects, publishes, deletions (ids only); expires after 180 days | `workspaceId` |
-| `waitlist`, `waitlist_attempts` | Early-access sign-ups; rate-limit records (hashed IPs, expire) | Admin-only |
 
 Indexes are declared next to each collection (`defineCollection`) and created on first use.
 
 ## Security measures
 
 - Google sign-in with PKCE and a signed, 10-minute state cookie. The ID token is verified against Google's keys,
-  the email must be verified and on the access lists.
+  and the email must be verified. Sign-up is open, so there's no access list: `ADMIN_EMAILS` only decides who is an
+  admin.
+- Cookies: only the session cookie and that short-lived state cookie.
 - Session: signed JWT (HS256, `AUTH_SECRET` of at least 32 characters) in an httpOnly, SameSite=Lax cookie.
   In production every cookie uses the `__Host-` prefix, so other sites on the same parent domain can't set or
   overwrite it.
@@ -173,27 +182,29 @@ Indexes are declared next to each collection (`defineCollection`) and created on
 
 ## Privacy
 
-- People only ever see their own workspace. Admins see the Setup checklist and the early-access list; there is no
-  admin view of other workspaces.
+- People only ever see their own workspace. Admins also see the Setup checklist; there is no admin view of other
+  workspaces.
 - **Settings → Delete my account and data** removes the user, the workspace, connected accounts and tokens, posts
-  (cancelling scheduled ones), stored analytics, inbox marks, the workspace's uploads and their early-access
-  sign-up, then signs them out. The audit log keeps id-only records until they expire.
+  (cancelling scheduled ones), stored analytics, inbox marks and the workspace's uploads, then signs them out. The
+  audit log keeps id-only records until they expire.
 - The audit log never stores tokens, post text, or emails of people who aren't users.
 
 ## Adding something
 
 A new page that shows workspace data:
 
-1. Put the read in a service: `requireViewer()`, demo data for demo viewers, the repository with `scopeOf(viewer)`
-   for users, return a DTO.
-2. The page calls `requireViewer()` and the service, and renders.
+1. Put the read in a service: `requireUser()`, the repository with `scopeOf(viewer)`, sample data for platforms
+   that aren't connected yet, return a DTO.
+2. The page calls `requireUser()` and the service, and renders. Add its path to the matcher in `proxy.ts`, so a
+   signed-out visitor lands on the interactive demo before it renders.
 3. If only admins may see it, add a permission in `server/auth/access.ts` (with a test) and use
    `requirePermission()`.
 
 A new mutation:
 
-1. A server action: zod schema, `authorize("workspace:write")`, demo → simulated success, scoped repository call,
-   `recordAudit()` if it matters for security, `revalidatePath()`, return an `ActionResult`.
+1. A server action: zod schema, `authorize("workspace:write")`, scoped repository call, `recordAudit()` if it
+   matters for security, `revalidatePath()`, return an `ActionResult`. Sample (demo) items answer `demo: true` and
+   change nothing.
 
 A new collection:
 
