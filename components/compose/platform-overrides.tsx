@@ -2,8 +2,9 @@
 
 import * as Tabs from "@radix-ui/react-tabs";
 import { useState } from "react";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Textarea } from "@/components/ui/field";
 import { PlatformIcon } from "@/components/ui/platform-icon";
+import { Select, type SelectOption } from "@/components/ui/select";
 import { PLATFORM_INFO } from "@/lib/platforms/meta";
 import { formatOf, formatRule } from "@/lib/posts/formats";
 import { hasOwnText, issuesFor, textStatus, titleStatus, type ValidationIssue } from "@/lib/posts/validate";
@@ -13,6 +14,12 @@ import { CharCounter } from "./char-counter";
 import { FormatPicker } from "./format-picker";
 
 type Privacy = NonNullable<PlatformContent["privacy"]>;
+
+const PRIVACY_OPTIONS: readonly (SelectOption & { value: Privacy })[] = [
+  { value: "public", label: "Public" },
+  { value: "unlisted", label: "Unlisted" },
+  { value: "private", label: "Private" },
+];
 
 /**
  * Per-platform tweaks: the format (feed post, Reel, Story, Short), custom
@@ -100,13 +107,10 @@ export function PlatformOverrides({
                   <Select
                     id={`privacy-${p}`}
                     value={own.privacy ?? "public"}
-                    onChange={(e) => onChange(p, { privacy: e.target.value as Privacy })}
+                    onValueChange={(next) => onChange(p, { privacy: next as Privacy })}
+                    options={PRIVACY_OPTIONS}
                     className="sm:w-40"
-                  >
-                    <option value="public">Public</option>
-                    <option value="unlisted">Unlisted</option>
-                    <option value="private">Private</option>
-                  </Select>
+                  />
                 </Field>
               </div>
             ) : null}

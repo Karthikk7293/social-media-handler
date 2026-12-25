@@ -207,6 +207,13 @@ html {
   }
 }
 
+@keyframes select-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
 @keyframes header-solid {
   to {
     background-color: var(--plane);
@@ -223,6 +230,14 @@ html {
       animation-timeline: view();
       animation-range: entry 0% entry 55%;
     }
+  }
+}
+
+/* The dropdown list (components/ui/select.tsx) grows out of its button. Used on public, sign-in and app pages alike. */
+@media (prefers-reduced-motion: no-preference) {
+  .select-content[data-state="open"] {
+    transform-origin: var(--radix-select-content-transform-origin);
+    animation: select-in 120ms ease-out;
   }
 }
 
