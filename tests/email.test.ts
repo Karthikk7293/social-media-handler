@@ -31,6 +31,7 @@ describe("email templates", () => {
     assert.ok(email.text.includes(link));
     assert.ok(email.html.includes(`href="${link}"`));
     assert.match(email.text, /24 hours/);
+    assert.match(email.text, /password you chose when you signed up/);
   });
 
   test("reset-password: its own path, valid for 1 hour", () => {

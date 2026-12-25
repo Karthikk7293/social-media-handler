@@ -16,17 +16,20 @@ function problem(password: unknown, context?: PasswordContext): PasswordProblem 
 }
 
 describe("password policy", () => {
-  test("length: 10 to 128 characters, counted as characters, not bytes", () => {
-    assert.equal(PASSWORD_MIN_LENGTH, 10);
-    assert.equal(PASSWORD_MAX_LENGTH, 128);
-    assert.equal(problem("tQ7#mPz2k"), "too_short");
-    assert.equal(problem("tQ7#mPz2kL"), null);
-    assert.equal(problem("x".repeat(129)), "too_long");
-    assert.equal(problem("violet mango tractor sunrise ".repeat(5).slice(0, 128)), null);
+  test("length: 8 to 64 characters, counted as characters, not bytes", () => {
+    assert.equal(PASSWORD_MIN_LENGTH, 8);
+    assert.equal(PASSWORD_MAX_LENGTH, 64);
+    assert.equal(problem("tQ7#mPz"), "too_short");
+    assert.equal(problem("tQ7#mPz2"), null);
+    assert.equal(problem("violet mango tractor sunrise ".repeat(3).slice(0, 64)), null);
+    assert.equal(problem("violet mango tractor sunrise ".repeat(3).slice(0, 65)), "too_long");
     // Five emoji are ten UTF-16 units but five characters.
     assert.equal(passwordLength("🌿🔑🌊🎈🍀"), 5);
     assert.equal(problem("🌿🔑🌊🎈🍀"), "too_short");
-    assert.equal(problem("🌿🔑🌊🎈🍀🧭🪁🎲🦉🌵"), null);
+    assert.equal(problem("🌿🔑🌊🎈🍀🧭🪁🎲"), null);
+    // 64 emoji are 128 UTF-16 units: still within the limit.
+    assert.equal(problem("🌿🔑🌊🎈🍀🧭🪁🎲".repeat(8)), null);
+    assert.equal(problem("🌿🔑🌊🎈🍀🧭🪁🎲".repeat(8) + "🦉"), "too_long");
   });
 
   test("missing or not a string", () => {
@@ -102,6 +105,6 @@ describe("password policy", () => {
   test("every failure has a message for the form", () => {
     const result = checkPasswordPolicy("short");
     assert.equal(result.ok, false);
-    assert.match(!result.ok ? result.message : "", /at least 10 characters/);
+    assert.match(!result.ok ? result.message : "", /at least 8 characters/);
   });
 });

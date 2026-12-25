@@ -293,6 +293,16 @@ export function isAdult(dob: CalendarDate, today: CalendarDate): boolean {
   return ageOn(dob, today) >= MIN_AGE;
 }
 
+/**
+ * The latest date of birth that is `age` or older on `today`: the same day
+ * `age` years back, or the last day of that month when it has no such day
+ * (today 29 February → 28 February). The date input's `max`.
+ */
+export function latestBirthDateFor(today: CalendarDate, age = MIN_AGE): string {
+  const year = today.year - age;
+  return formatCalendarDate({ year, month: today.month, day: Math.min(today.day, daysInMonth(year, today.month)) });
+}
+
 export type DateOfBirthResult = { ok: true; date: CalendarDate; value: string } | { ok: false; error: string };
 
 export const DOB_MESSAGES = {
@@ -381,13 +391,18 @@ function length(value: string): number {
   return [...value].length;
 }
 
-function validateProfileFields(input: ProfileInput, today: CalendarDate, errors: FieldErrors<ProfileField>): ProfileData {
+function validateProfileFields(
+  input: ProfileInput,
+  today: CalendarDate | null,
+  errors: FieldErrors<ProfileField>,
+): ProfileData {
   const name = normalizeText(text(input.name));
   if (name === "") errors.name = "Enter your name.";
   else if (length(name) > NAME_MAX) errors.name = `Keep your name under ${NAME_MAX} characters.`;
 
-  const dob = parseDateOfBirth(input.dateOfBirth, today);
-  if (!dob.ok) errors.dateOfBirth = dob.error;
+  // today null: the date of birth isn't part of this form (Settings can't change it).
+  const dob = today ? parseDateOfBirth(input.dateOfBirth, today) : null;
+  if (dob && !dob.ok) errors.dateOfBirth = dob.error;
 
   const countryText = text(input.country).trim().toUpperCase();
   let country: string | null = null;
@@ -427,7 +442,7 @@ function validateProfileFields(input: ProfileInput, today: CalendarDate, errors:
     }
   }
 
-  return { name, dateOfBirth: dob.ok ? dob.value : "", country, region, designation, designationOther };
+  return { name, dateOfBirth: dob?.ok ? dob.value : "", country, region, designation, designationOther };
 }
 
 /** Name, date of birth and the optional fields: for completing or editing a profile (Google sign-ups too). */
@@ -435,6 +450,17 @@ export function validateProfile(input: ProfileInput, options: ValidateOptions = 
   const errors: FieldErrors<ProfileField> = {};
   const value = validateProfileFields(input, options.today ?? calendarDateIn(new Date()), errors);
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };
+}
+
+export type ProfileDetailsField = Exclude<ProfileField, "dateOfBirth">;
+export type ProfileDetails = Omit<ProfileData, "dateOfBirth">;
+
+/** Name and the optional details, without the date of birth: for editing a profile in Settings. */
+export function validateProfileDetails(input: ProfileInput): Validation<ProfileDetails, ProfileDetailsField> {
+  const errors: FieldErrors<ProfileField> = {};
+  const { dateOfBirth: _dob, ...value } = validateProfileFields(input, null, errors);
+  void _dob;
+  return Object.keys(errors).length > 0 ? { ok: false, errors: errors as FieldErrors<ProfileDetailsField> } : { ok: true, value };
 }
 
 /** Everything the sign-up form sends. Returns every field's problem at once. */

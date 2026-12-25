@@ -120,6 +120,8 @@ export default async function SetupPage() {
   };
 
   const weakSecret = flags.authSecretPresentButWeak();
+  const emailFromInvalid = flags.emailFromPresentButInvalid();
+  const emailStatus = presenceStatus(REQUIRED_ENV.email, flags.email(), live ? undefined : NEEDS_STEP_ONE);
   const encryptionInvalid = flags.encryptionKeyPresentButInvalid();
   const stepOne = presenceStatus(REQUIRED_ENV.auth, live);
 
@@ -192,6 +194,57 @@ export default async function SetupPage() {
       links: [
         { label: "Google Cloud credentials", href: "https://console.cloud.google.com/apis/credentials" },
         { label: "MongoDB Atlas", href: "https://cloud.mongodb.com/" },
+      ],
+    },
+    {
+      id: "email",
+      title: "Email (Resend)",
+      unlocks:
+        "Sends the account emails: confirm your email, reset your password, you already have an account, your password was changed. Until it's set, email-and-password sign-up and Forgot password are shown switched off; Google sign-in, and email sign-in for accounts that already exist, keep working.",
+      cost: "Free tier (check resend.com/pricing for the current numbers)",
+      env: REQUIRED_ENV.email,
+      optionalEnv: ["SUPPORT_EMAIL"],
+      status: emailFromInvalid ? "incomplete" : emailStatus.status,
+      statusNote: emailFromInvalid ? undefined : emailStatus.note,
+      steps: [
+        <>Create a free account at resend.com.</>,
+        <>
+          Under Domains, add the domain the emails come from: <Code>karthiq.in</Code>, or a subdomain such as{" "}
+          <Code>mail.karthiq.in</Code> (that keeps this app&apos;s sending reputation apart from the main domain&apos;s mail).
+        </>,
+        <>
+          In Hostinger, open the domain&apos;s DNS zone (Domains → karthiq.in → DNS / Nameservers) and add every record Resend shows for
+          it (the DKIM TXT record, and the MX and SPF TXT records for its sending subdomain) with the same type, name and value. If
+          Hostinger&apos;s Name field already ends in the domain, type only the part before it. Leave your existing MX records alone:
+          they deliver your own inbox.
+        </>,
+        <>Back in Resend, press Verify and wait until the domain says “Verified”. It usually takes minutes, sometimes a few hours.</>,
+        <>
+          Under API Keys, create a key with <strong className="font-medium text-ink">Sending access</strong> (you can limit it to that
+          domain) and put it in <Code>RESEND_API_KEY</Code>. Resend shows it only once.
+        </>,
+        <>
+          Set <Code>EMAIL_FROM</Code> to the sender people see, on the verified domain, like{" "}
+          <Code>Social Media Handler &lt;noreply@your-domain&gt;</Code>. Replies go to <Code>SUPPORT_EMAIL</Code> when it&apos;s set.
+          {emailFromInvalid ? (
+            <Problem>EMAIL_FROM isn&apos;t an address or “Name &lt;address&gt;”, so emails stay off.</Problem>
+          ) : null}
+        </>,
+        <>
+          Redeploy, then sign up on <Link href="/signup" className="text-accent-text hover:underline">/signup</Link> with an address you
+          can read: the confirmation email should arrive within a minute (check spam the first time).
+        </>,
+      ],
+      note: (
+        <>
+          <strong className="font-medium text-ink">Nothing arrives?</strong> Resend&apos;s Emails and Logs pages show each send and why it
+          failed. The usual causes are a domain that isn&apos;t verified yet or an <Code>EMAIL_FROM</Code> on a different domain.
+        </>
+      ),
+      links: [
+        { label: "Resend domains", href: "https://resend.com/domains" },
+        { label: "Resend API keys", href: "https://resend.com/api-keys" },
+        { label: "Resend pricing", href: "https://resend.com/pricing" },
       ],
     },
     {

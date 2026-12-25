@@ -94,7 +94,7 @@ export default async function DemoPage({
             <p className="mt-4 text-lg text-pretty text-ink-2">
               {signedIn
                 ? "You're signed in, so your own private workspace is one click away."
-                : "It's free: sign up with Google and your account gets its own private workspace."}
+                : "It's free: sign up with Google or your email, and your account gets its own private workspace."}
             </p>
             <Actions signedIn={signedIn} next={next} />
           </div>

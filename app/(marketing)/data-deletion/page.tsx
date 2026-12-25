@@ -120,8 +120,12 @@ export default function DataDeletionPage() {
             <li>every connected account, its tokens and its analytics;</li>
             <li>the posts, drafts and schedules you created, and the media you uploaded;</li>
             <li>your inbox read and replied markers;</li>
-            <li>your plan and subscription details (the subscription is cancelled first, so nothing more is charged); and</li>
-            <li>your workspace and your user record (name, email address and profile picture).</li>
+            <li>your plan and subscription details (the subscription is cancelled first, so nothing more is charged);</li>
+            <li>
+              your workspace and your user record: name, email address, profile picture, password hash, date of birth, country,
+              state or region, what you do, and which sign-in methods you use; and
+            </li>
+            <li>any confirmation or password-reset links we emailed you that haven&apos;t been used yet (they stop working).</li>
           </ul>
           <p>
             Posts already published to Instagram, Facebook, YouTube or X stay on those platforms. Delete them there if you want
@@ -145,6 +149,11 @@ export default function DataDeletionPage() {
               the deletion, are deleted automatically after 180 days.
             </li>
             <li>Our hosting provider&apos;s short-term request logs expire on their own.</li>
+            <li>
+              Sign-in attempt counters (keyed hashes, never your email or IP address) are deleted automatically within a few
+              hours. Emails already delivered stay in your inbox, and Resend, which sends them, keeps its own short-term delivery
+              logs.
+            </li>
             <li>
               Billing records that Razorpay or tax and accounting law require, such as records of payments and invoices, are kept
               for as long as required. Razorpay keeps its own records of each payment.

@@ -40,6 +40,22 @@ export async function saveEmailToken(
 }
 
 /**
+ * Looks a token up without using it: the reset form checks the new password
+ * against the account (its email and name) first, so a rejected password
+ * doesn't burn the link. Null when unknown, for another purpose, or expired.
+ * Call consumeEmailToken() before acting on it.
+ */
+export async function findEmailToken(
+  tokenHash: string,
+  purpose: EmailTokenPurpose,
+  now: Date = new Date(),
+): Promise<{ userId: string } | null> {
+  const doc = await (await authTokens()).findOne({ _id: tokenHash, purpose });
+  if (!doc || isEmailTokenExpired(doc.expiresAt, now)) return null;
+  return { userId: doc.userId };
+}
+
+/**
  * Uses a token: finds and deletes it in one step, so two clicks on the same
  * link can't both succeed. Returns its user, or null when the token is
  * unknown, already used, for another purpose, or expired (an expired one the

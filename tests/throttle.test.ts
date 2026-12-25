@@ -21,7 +21,9 @@ describe("throttle keys", () => {
   test("the limits from the brief", () => {
     assert.deepEqual(THROTTLE_RULES["signin-email"], { limit: 5, windowMs: 15 * MINUTE });
     assert.deepEqual(THROTTLE_RULES["signin-ip"], { limit: 30, windowMs: 15 * MINUTE });
+    assert.deepEqual(THROTTLE_RULES["signup-ip"], { limit: 20, windowMs: 15 * MINUTE });
     assert.deepEqual(THROTTLE_RULES["email-send"], { limit: 3, windowMs: 60 * MINUTE });
+    assert.deepEqual(THROTTLE_RULES["token-ip"], { limit: 20, windowMs: 15 * MINUTE });
   });
 
   test("keys are keyed hashes: stable, per kind, per secret, and hold no email or IP", () => {

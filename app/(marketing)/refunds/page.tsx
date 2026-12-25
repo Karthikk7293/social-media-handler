@@ -110,7 +110,7 @@ export default function RefundsPage() {
             of the charge, with:
           </p>
           <ul>
-            <li>the email address of the workspace (the Google account you sign in with);</li>
+            <li>the email address you sign in with;</li>
             <li>the date and amount of the charge;</li>
             <li>the Razorpay payment ID, if you have it (it starts with &ldquo;pay_&rdquo;); and</li>
             <li>why you&apos;re asking for a refund.</li>

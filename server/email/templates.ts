@@ -120,11 +120,11 @@ export function verifyEmailMessage(input: Common & { token: string }): EmailCont
   return build(
     `Confirm your email for ${APP_NAME}`,
     [
-      { kind: "text", text: `Confirm your email address to finish creating your ${APP_NAME} account.` },
+      { kind: "text", text: `Confirm your email address to finish creating your ${APP_NAME} account. We'll ask for the password you chose when you signed up.` },
       { kind: "button", label: "Confirm my email", url },
       {
         kind: "text",
-        text: `This link works for ${hoursText(EMAIL_TOKEN_TTL_MS["verify-email"])} and only once. If you didn't create an account, ignore this email: nothing happens without the link.`,
+        text: `This link works for ${hoursText(EMAIL_TOKEN_TTL_MS["verify-email"])} and only once. If you didn't create an account, ignore this email: the account can't be used until it's confirmed.`,
       },
     ],
     input.supportEmail,

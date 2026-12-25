@@ -149,3 +149,33 @@ describe("password sign-in", () => {
     assert.equal(wrong.action === "deny" && wrong.reason, "invalid-credentials");
   });
 });
+
+describe("confirming the email of a password sign-up", () => {
+  const confirm = (account: ExistingAccount | null, passwordMatches: boolean) =>
+    decideAccount(account, { kind: "confirm-email", passwordMatches });
+
+  test("the link and the sign-up password: confirmed, other links revoked, signed in", () => {
+    assert.deepEqual(confirm(unverifiedPassword, true), {
+      action: "sign-in",
+      userId: "u-pending",
+      changes: { ...NO_CHANGES, markEmailVerified: true, revokeEmailTokens: true },
+    });
+  });
+
+  test("the link alone isn't enough: whoever owns the address may not have chosen the password (pre-registration hijacking)", () => {
+    assert.deepEqual(confirm(unverifiedPassword, false), { action: "deny", reason: "invalid-credentials", userId: "u-pending" });
+  });
+
+  test("nothing to confirm without a password, or without an account", () => {
+    for (const decision of [confirm(null, true), confirm(googleUser, true)]) {
+      assert.equal(decision.action === "deny" && decision.reason, "invalid-credentials");
+    }
+  });
+
+  test("a turned-off account stays off, and only the right password learns that", () => {
+    const right = confirm(disabled(unverifiedPassword), true);
+    assert.equal(right.action === "deny" && right.reason, "disabled");
+    const wrong = confirm(disabled(unverifiedPassword), false);
+    assert.equal(wrong.action === "deny" && wrong.reason, "invalid-credentials");
+  });
+});

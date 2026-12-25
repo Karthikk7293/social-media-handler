@@ -39,6 +39,18 @@ export function strongAuthSecret(value: string | undefined): boolean {
 }
 
 /**
+ * EMAIL_FROM as Resend accepts it: `name@example.com` or
+ * `Display Name <name@example.com>`. One address, no line breaks. Resend
+ * also needs the domain verified; only Resend can say whether it is.
+ */
+export function validEmailFrom(value: string | undefined): boolean {
+  if (!value || value.length > 320 || /[\r\n]/.test(value)) return false;
+  const address = /^[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+$/;
+  const named = /^([^<>"]*|"[^"]*")\s*<([^<>@\s]+@[^<>@\s]+\.[^<>@\s]+)>$/.exec(value);
+  return address.test(value) || Boolean(named && named[1].trim() !== "");
+}
+
+/**
  * Live = people sign in with Google and each gets a private workspace saved
  * in MongoDB. Anything less and the whole app is the open demo.
  */

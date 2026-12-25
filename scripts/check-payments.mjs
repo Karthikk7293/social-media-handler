@@ -39,11 +39,24 @@ for (const file of source) {
   if (/RAZORPAY_(?:KEY_SECRET|WEBHOOK_SECRET)/.test(text)) fail(`${file}: a client component mentions a Razorpay secret`);
 }
 
-// 3. Every server action file is a server module and checks who is calling.
+// 3. Every server action file is a server module and checks who is calling. The only exception is a
+//    file marked `@public-actions` (sign-up, sign-in, password reset: called by signed-out visitors),
+//    which must rate-limit instead.
 for (const file of walk(join("app", "actions"))) {
   const text = read(file);
   if (!/^\s*["']use server["']/.test(text)) fail(`${file}: server action file without "use server" at the top`);
-  if (!/\b(?:authorize|requireUser|getViewer)\(/.test(text)) fail(`${file}: no authorize()/requireUser()/getViewer() call`);
+  if (/@public-actions\b/.test(text)) {
+    if (!/\bhitThrottle\(|\bthrottle[A-Z]\w*\(/.test(text)) fail(`${file}: public actions must be rate-limited (hitThrottle)`);
+  } else if (!/\b(?:authorize|requireUser|getViewer)\(/.test(text)) {
+    fail(`${file}: no authorize()/requireUser()/getViewer() call (mark signed-out actions @public-actions and rate-limit them)`);
+  }
+}
+
+// 3b. Passwords are only ever hashed with the password module, never stored or logged as given.
+for (const file of source) {
+  const text = read(file);
+  if (/passwordHash\s*:\s*(?:password|input\.password|data\.password|values\.password)\b/.test(text)) fail(`${file}: stores a password without hashing it`);
+  if (/console\.\w+\([^)]*password/i.test(text)) fail(`${file}: logs something about a password`);
 }
 
 // 4. The Razorpay webhook verifies the signature on the raw body before trusting anything.

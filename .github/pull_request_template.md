@@ -15,6 +15,12 @@ Vercel builds production from `main`, so this is the checklist before anything r
 - [ ] No keys, emails or personal data in code (keys go in Vercel's environment variables)
 - [ ] User input is validated on the server; nothing trusts ids or amounts sent by the browser
 
+**Sign-in and accounts** (skip if this doesn't touch sign-in, sign-up or passwords)
+- [ ] Signed-out actions are in a `@public-actions` file and throttled; answers don't reveal whether an email has an account
+- [ ] Passwords only go through `hashPassword` / `verifyPassword`; never logged, echoed back or stored as typed
+- [ ] Emailed links are used on a button press (POST), not on page load
+- [ ] Tested on the preview: sign up, confirm, sign in, wrong password, forgot password, and Google with the same address
+
 **Payments** (skip if this doesn't touch billing)
 - [ ] Prices and plan ids are chosen on the server, never taken from the browser
 - [ ] Payment and webhook signatures are verified with the secret before anything is saved

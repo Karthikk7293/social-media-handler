@@ -11,6 +11,7 @@ import {
   REFUND_REQUEST_DAYS,
   proPriceSentence,
 } from "./billing-policy.ts";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./password-policy.ts";
 import { PLANS } from "./pricing.ts";
 
 export interface FaqItem {
@@ -213,8 +214,18 @@ const PRICING: FaqItem[] = [
   },
   {
     q: "How do I sign up?",
-    a: "Sign up with your Google account. Your first sign-in creates your own private workspace, and you can start straight away.",
+    a: "Sign up with your Google account, or with your name, email address, a password and your date of birth. With an email address, you confirm it through the link we send first. Your first sign-in creates your own private workspace, and you can start straight away.",
     more: { href: "/signup", label: "Sign up free" },
+  },
+  {
+    q: "Can I sign up with email and password?",
+    a: `Yes. Your email address is your username. We email you a link to confirm the address, and you can sign in once it's confirmed. Passwords are ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters, are checked against passwords exposed in known data breaches, and are stored only as a salted hash. Forgot your password? Use the link on the sign-in page and we'll email you a reset link. You can also add Google to the same account later by signing in with Google using the same address.`,
+    more: { href: "/signup", label: "Sign up free" },
+  },
+  {
+    q: "Why do you ask my date of birth?",
+    a: "Social Media Handler is only for people who are 18 or older, so we ask for your date of birth to check that. It's kept with your account and isn't shown to anyone else or used for advertising. If it shows you're under 18, we don't store it. Your country, state or region and what you do are optional.",
+    more: { href: "/privacy", label: "Read the privacy policy" },
   },
   ...BILLING_FAQ,
   {
@@ -230,7 +241,7 @@ const SECURITY: FaqItem[] = [
   },
   {
     q: "Who can sign in?",
-    a: "Anyone with a Google account. Sign-in is with Google only, so there's no new password, and everyone who signs up gets their own private workspace.",
+    a: "Anyone 18 or older, with a Google account or with an email address and password. Everyone who signs up gets their own private workspace.",
     more: { href: "/signup", label: "Sign up free" },
   },
   {

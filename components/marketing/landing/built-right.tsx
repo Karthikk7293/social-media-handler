@@ -18,8 +18,8 @@ export function BuiltRight({ repoUrl }: { repoUrl: string }) {
     },
     {
       icon: KeyRound,
-      title: "Google sign-in",
-      body: "No new password to manage. Sign up with your Google account, and your first sign-in creates your workspace.",
+      title: "Safe sign-in",
+      body: "Sign up with Google, or with your email and a password that's stored only as a salted hash and checked against known breaches.",
     },
     {
       icon: Database,

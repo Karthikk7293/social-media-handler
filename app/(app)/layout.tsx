@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AddAccountProvider } from "@/components/accounts/add-account-dialog";
@@ -7,6 +8,8 @@ import type { ShellAccess, ShellViewer } from "@/components/shell/nav";
 import { Sidebar } from "@/components/shell/sidebar";
 import { getAddAccountOptions } from "@/lib/accounts-ui";
 import { can } from "@/server/auth/access";
+import { REQUEST_PATH_HEADER } from "@/server/auth/return-to";
+import { welcomePath } from "@/server/auth/sign-in-rules";
 import { getViewer, type Viewer } from "@/server/auth/viewer";
 import { config } from "@/server/env";
 import { getWorkspaceMode } from "@/server/services/workspace-mode";
@@ -55,6 +58,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Signed-out visitors see the interactive demo (proxy.ts normally sends them there first, with ?next=).
   const viewer = await getViewer();
   if (!viewer) redirect("/demo");
+  // No date of birth yet (a Google sign-up): finish the profile first, then come back to this page.
+  if (viewer.kind === "user" && viewer.needsProfile) redirect(welcomePath((await headers()).get(REQUEST_PATH_HEADER)));
   const mode = await getWorkspaceMode();
   const access: ShellAccess = {
     workspace: can(viewer, "workspace:read"),

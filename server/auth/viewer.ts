@@ -4,8 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { config, flags } from "../env";
 import { trustedScope, type WorkspaceScope } from "../db/scope";
 import { findUserById } from "../repositories/users";
-import { can, resolveViewer, type Permission, type SetupViewer, type UserViewer, type Viewer } from "./access";
+import { accessProblem, can, resolveViewer, type Permission, type SetupViewer, type UserViewer, type Viewer } from "./access";
 import { readSessionClaims } from "./session";
+import { WELCOME_PATH } from "./sign-in-rules";
 
 export type { Permission, SetupViewer, UserViewer, Viewer };
 
@@ -61,10 +62,14 @@ export function scopeOf(viewer: UserViewer): WorkspaceScope {
  * A signed-in user, for every workspace page. Anyone else sees the
  * interactive demo instead (proxy.ts sends them there first, with the page
  * they asked for as ?next=, so they come back to it after signing in).
+ * Someone who hasn't given their date of birth yet finishes their profile
+ * on /welcome first (the app layout sends them there with ?next=; this is
+ * the backstop).
  */
 export async function requireUser(): Promise<UserViewer> {
   const viewer = await getViewer();
   if (viewer?.kind !== "user") redirect("/demo");
+  if (viewer.needsProfile) redirect(WELCOME_PATH);
   return viewer;
 }
 
@@ -92,6 +97,14 @@ export class ForbiddenError extends Error {
   }
 }
 
+/** Signed in, but the date of birth (18+) is still missing: finish on /welcome first. */
+export class ProfileIncompleteError extends ForbiddenError {
+  constructor() {
+    super("Finish setting up your profile first.");
+    this.name = "ProfileIncompleteError";
+  }
+}
+
 export interface Authorized {
   viewer: UserViewer;
   user: UserViewer;
@@ -101,11 +114,19 @@ export interface Authorized {
 /**
  * For actions and route handlers (treat each as a public endpoint). Throws
  * UnauthorizedError unless a user is signed in, ForbiddenError when they lack
- * `permission`. The scope is always the user's own workspace.
+ * `permission`, and ProfileIncompleteError (a ForbiddenError) while they
+ * haven't given their date of birth. `allowIncompleteProfile` is only for
+ * what /welcome itself offers: finishing the profile, signing out everywhere
+ * and deleting the account. The scope is always the user's own workspace.
  */
-export async function authorize(permission: Permission = "workspace:read"): Promise<Authorized> {
+export async function authorize(
+  permission: Permission = "workspace:read",
+  { allowIncompleteProfile = false }: { allowIncompleteProfile?: boolean } = {},
+): Promise<Authorized> {
   const viewer = await getViewer();
-  if (viewer?.kind !== "user") throw new UnauthorizedError();
-  if (!can(viewer, permission)) throw new ForbiddenError();
+  const problem = accessProblem(viewer, permission, allowIncompleteProfile);
+  if (problem === "forbidden") throw new ForbiddenError();
+  if (problem === "profile-incomplete") throw new ProfileIncompleteError();
+  if (problem || viewer?.kind !== "user") throw new UnauthorizedError();
   return { viewer, user: viewer, scope: scopeOf(viewer) };
 }

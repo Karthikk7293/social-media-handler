@@ -9,9 +9,14 @@
  * appears in known data breaches (Have I Been Pwned, server/auth/password.ts).
  */
 
-/** NIST SP 800-63B-4 asks for 15 when a password is the only factor; this app's choice is 10 for now. */
-export const PASSWORD_MIN_LENGTH = 10;
-export const PASSWORD_MAX_LENGTH = 128;
+/**
+ * The owner's choice: 8 to 64 characters. NIST SP 800-63B-4 asks for at least
+ * 15 when a password is the only factor (8 alongside a second factor), and for
+ * allowing at least 64. Sign-in doesn't apply these limits, so changing them
+ * later never locks anyone out.
+ */
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 64;
 
 export type PasswordProblem = "missing" | "too_short" | "too_long" | "common" | "pattern" | "personal" | "breached";
 

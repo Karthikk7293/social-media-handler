@@ -178,7 +178,7 @@ describe("sign-up validation", () => {
   });
 
   test("password: the shared policy, with the email and name as context", () => {
-    assert.match(errorsFor({ ...valid, password: "short" }).password ?? "", /at least 10/);
+    assert.match(errorsFor({ ...valid, password: "short" }).password ?? "", /at least 8/);
     assert.match(errorsFor({ ...valid, password: "ada.lovelace-rules" }).password ?? "", /email address or name/);
     assert.match(errorsFor({ ...valid, password: "AdaLovelace1815" }).password ?? "", /email address or name/);
     assert.match(errorsFor({ ...valid, password: "Password2024!" }).password ?? "", /too common/);

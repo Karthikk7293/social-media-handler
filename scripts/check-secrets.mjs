@@ -19,7 +19,8 @@ const PATTERNS = [
   ["Private key", /-----BEGIN (?:RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----/],
   ["AWS access key", /\bAKIA[0-9A-Z]{16}\b/],
   ["GitHub token", /\bgh[pousr]_[A-Za-z0-9]{36,}\b/],
-  ["Secret assigned in code", /\b(?:RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|AUTH_SECRET|TOKEN_ENCRYPTION_KEY|GOOGLE_CLIENT_SECRET|CRON_SECRET)\s*[:=]\s*["'][^"'\s]{12,}["']/],
+  ["Resend API key", /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}\b/],
+  ["Secret assigned in code", /\b(?:RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|AUTH_SECRET|TOKEN_ENCRYPTION_KEY|GOOGLE_CLIENT_SECRET|CRON_SECRET|RESEND_API_KEY)\s*[:=]\s*["'][^"'\s]{12,}["']/],
 ];
 
 const SKIP = [/^package-lock\.json$/, /\.(?:png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf)$/i];

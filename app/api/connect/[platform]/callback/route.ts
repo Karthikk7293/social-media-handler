@@ -4,7 +4,7 @@ import { saveConnectedAccount } from "@/server/repositories/accounts";
 import { recordAudit } from "@/server/repositories/audit";
 import { syncAccountMetrics } from "@/server/services/analytics-sync";
 import { finishOAuth } from "@/server/auth/oauth-state";
-import { UnauthorizedError, authorize, type Authorized } from "@/server/auth/viewer";
+import { authorize, type Authorized, ProfileIncompleteError, UnauthorizedError } from "@/server/auth/viewer";
 import { appUrl, config } from "@/server/env";
 import { safeErrorText } from "@/server/platforms/google-x-mapping";
 import { PLATFORM_INFO, isPlatform } from "@/lib/platforms/meta";
@@ -32,6 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     auth = await authorize("workspace:write");
   } catch (err) {
     if (err instanceof UnauthorizedError) redirect("/login?next=%2Faccounts");
+    if (err instanceof ProfileIncompleteError) redirect("/welcome?next=%2Faccounts");
     throw err;
   }
   const { user, scope } = auth;

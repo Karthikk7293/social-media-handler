@@ -34,10 +34,14 @@ export const THROTTLE_RULES = {
   "signin-email": { limit: 5, windowMs: 15 * MINUTE_MS },
   /** Password sign-in attempts from one IP address (IPv6: one /64). Successful ones are refunded. */
   "signin-ip": { limit: 30, windowMs: 15 * MINUTE_MS },
+  /** Sign-up forms submitted from one IP address, counted before the password is hashed or checked against the breach list. */
+  "signup-ip": { limit: 20, windowMs: 15 * MINUTE_MS },
   /** Emails to one address: confirm-your-email, reset-password and you-already-have-an-account, together. */
   "email-send": { limit: 3, windowMs: HOUR_MS },
   /** The same emails requested from one IP address, so one visitor can't spend the Resend quota. */
   "email-send-ip": { limit: 10, windowMs: HOUR_MS },
+  /** Forms opened from an emailed link (confirm email, choose a new password) submitted from one IP address. */
+  "token-ip": { limit: 20, windowMs: 15 * MINUTE_MS },
 } as const satisfies Record<string, ThrottleRule>;
 
 export type ThrottleKind = keyof typeof THROTTLE_RULES;

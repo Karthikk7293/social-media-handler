@@ -9,11 +9,11 @@ GitHub runs `.github/workflows/checks.yml` on each push. Each job is one item:
 
 | Check | What it catches |
 | --- | --- |
-| No secrets committed | Key-like strings (Razorpay, MongoDB, Google, Cloudinary, QStash, private keys) and committed `.env` files. `scripts/check-secrets.mjs` |
+| No secrets committed | Key-like strings (Razorpay, MongoDB, Google, Cloudinary, QStash, Resend, private keys) and committed `.env` files. `scripts/check-secrets.mjs` |
 | Typecheck | Type errors, including Next's route types |
 | Lint | ESLint (Next core web vitals + TypeScript) |
 | Unit tests | `npm test`: every file in `tests/` |
-| Payments and security | Billing, access and CSP tests by name (`npm run test:payments`), plus `scripts/check-payments.mjs`: secrets read only in `server/env.ts`, no client component imports `server/`, every server action checks the caller, the webhook verifies the raw body with a constant-time compare, Checkout allowed by the CSP |
+| Payments and security | Billing, access and CSP tests by name (`npm run test:payments`), plus `scripts/check-payments.mjs`: secrets read only in `server/env.ts`, no client component imports `server/`, every server action checks the caller (signed-out actions are marked `@public-actions` and throttled), no password logged or assigned in plain text, the webhook verifies the raw body with a constant-time compare, Checkout allowed by the CSP |
 | Dependency audit | High or critical advisories in runtime dependencies |
 | Production build | `next build` with no keys (the demo-mode site) |
 | All checks passed | The one check to require on `main` |
@@ -50,8 +50,20 @@ With that on, a red check can't be merged, so it can't reach production.
    which also covers delivery). In the Razorpay dashboard, also upload a sample invoice and give Razorpay a test Google
    account to sign in with, since paying needs a sign-in.
 
+## Going live with email-and-password accounts (Resend)
+
+1. In Resend, verify the sending domain (DNS records in Hostinger), create a sending API key, and set
+   `RESEND_API_KEY` and `EMAIL_FROM` in Vercel (Production; Preview too if you test there). `/setup#email` shows
+   "Ready" once both are set and `EMAIL_FROM` is a valid sender.
+2. On `/signup`, sign up with an address you own: the confirmation email arrives, and its page signs you in once you
+   enter the password you chose (a wrong one is refused and doesn't use up the link).
+3. Sign out, sign in with the password; try a wrong password (generic error) and "Forgot password?" (reset email,
+   new password works, other sessions are signed out, a "password changed" email arrives).
+4. Sign up again with the same address: the page answers the same, and the inbox gets "you already have an account".
+5. Sign in with Google using that address: Google is linked (Settings → Password and sign-in shows both).
+
 ## After a deploy
 
 - `/setup` (admins) shows every service as expected.
-- Sign in, open `/dashboard`, `/billing`; sign out.
+- Sign in (Google, and email and password once Resend is set), open `/dashboard`, `/billing`; sign out.
 - Vercel → Logs: no new errors in the first few minutes.

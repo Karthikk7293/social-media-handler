@@ -3,6 +3,7 @@
  * MongoDB) so every rule here is unit-tested; server/auth/viewer.ts feeds
  * them the cookie, the user record and the environment.
  */
+import { parseCalendarDate } from "../../lib/profile.ts";
 import type { SessionClaims } from "./token.ts";
 
 export type Role = "admin" | "member";
@@ -16,6 +17,11 @@ export interface UserViewer {
   picture: string | null;
   role: Role;
   workspaceId: string;
+  /**
+   * No date of birth yet (a Google sign-up, or an account Google took over):
+   * the person must finish their profile on /welcome before using the app.
+   */
+  needsProfile: boolean;
 }
 
 /**
@@ -38,6 +44,13 @@ export interface UserRecord {
   workspaceId: string;
   status: "active" | "disabled";
   sessionVersion: number;
+  /** YYYY-MM-DD. Missing until the person gives it (sign-up form, or /welcome after Google). */
+  dateOfBirth?: string | null;
+}
+
+/** True until the record holds a real date of birth. The 18+ check happens when it's entered. */
+export function profileIncomplete(record: Pick<UserRecord, "dateOfBirth">): boolean {
+  return parseCalendarDate(record.dateOfBirth ?? null) === null;
 }
 
 export interface AccessLists {
@@ -67,8 +80,8 @@ export interface ResolveInput {
  * Null means "nobody": the caller sends them to the interactive demo or
  * /login (pages) or answers 401 (actions and API routes).
  *
- * Sign-up is open: anyone with a verified Google email gets a user and a
- * private workspace on first sign-in. A session only counts while that user
+ * Sign-up is open: anyone 18 or older gets a user and a private workspace,
+ * with Google or with an email address and password they've confirmed. A session only counts while that user
  * still exists, is active and hasn't been signed out everywhere (version),
  * so disabling a user locks them out on their next request, not when their
  * cookie expires.
@@ -93,9 +106,28 @@ export function resolveViewer(input: ResolveInput): Viewer | null {
       picture: user.picture,
       role: roleFor(user.email, input.lists),
       workspaceId: user.workspaceId,
+      needsProfile: profileIncomplete(user),
     };
   }
 
+  return null;
+}
+
+/**
+ * Why a server action or API route must refuse this caller, or null when it
+ * may go on (server/auth/viewer.ts authorize() throws accordingly).
+ *
+ * "profile-incomplete": signed in, but no date of birth yet, so the 18+ check
+ * hasn't happened. Pages send that person to /welcome, but actions and API
+ * routes can be called without opening a page, so they're refused here too.
+ * Only finishing the profile, signing out and deleting the account opt out.
+ */
+export type AccessProblem = "signed-out" | "forbidden" | "profile-incomplete";
+
+export function accessProblem(viewer: Viewer | null, permission: Permission, allowIncompleteProfile = false): AccessProblem | null {
+  if (viewer?.kind !== "user") return "signed-out";
+  if (!can(viewer, permission)) return "forbidden";
+  if (viewer.needsProfile && !allowIncompleteProfile) return "profile-incomplete";
   return null;
 }
 

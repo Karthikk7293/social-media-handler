@@ -17,6 +17,13 @@
  *   changes nothing. The owner gets a "you already have an account" email,
  *   and the page answers exactly as for a new sign-up ("check your email"),
  *   so sign-up never reveals who has an account.
+ * - Confirming the email of a password sign-up needs the emailed link and the
+ *   password chosen at sign-up. The link alone only proves who owns the
+ *   address, not who chose the password: without the second check, someone
+ *   could sign up with another person's address, wait for them to press
+ *   "Confirm", and keep a working password into their account. The owner of
+ *   the address who doesn't know that password uses "Forgot password?",
+ *   which replaces it and clears what the sign-up typed.
  * - Password sign-in needs the right password and a confirmed email. A
  *   wrong password, no account, and a Google-only account all get the same
  *   answer, after the same amount of work (dummyVerifyPassword).
@@ -62,7 +69,9 @@ export type AuthAttempt =
   | { kind: "google" }
   | { kind: "password-sign-up" }
   /** passwordMatches: verifyPassword() against the stored hash (or dummyVerifyPassword() when there's none). */
-  | { kind: "password-sign-in"; passwordMatches: boolean };
+  | { kind: "password-sign-in"; passwordMatches: boolean }
+  /** The emailed "confirm your email" link, with the password typed next to it. */
+  | { kind: "confirm-email"; passwordMatches: boolean };
 
 /** What to change on the existing user before starting the session. */
 export interface AccountChanges {
@@ -116,6 +125,8 @@ export function decideAccount(existing: ExistingAccount | null, attempt: AuthAtt
       return decidePasswordSignUp(existing);
     case "password-sign-in":
       return decidePasswordSignIn(existing, attempt.passwordMatches);
+    case "confirm-email":
+      return decideConfirmEmail(existing, attempt.passwordMatches);
   }
 }
 
@@ -174,4 +185,16 @@ function decidePasswordSignIn(existing: ExistingAccount | null, passwordMatches:
   if (existing.status !== "active") return { action: "deny", reason: "disabled", userId: existing.userId };
   if (!existing.emailVerified) return { action: "deny", reason: "email-not-verified", userId: existing.userId };
   return { action: "sign-in", userId: existing.userId, changes: { ...NO_CHANGES } };
+}
+
+function decideConfirmEmail(existing: ExistingAccount | null, passwordMatches: boolean): AccountDecision {
+  if (!existing || !existing.hasPassword || !passwordMatches) {
+    return { action: "deny", reason: "invalid-credentials", userId: existing?.userId ?? null };
+  }
+  if (existing.status !== "active") return { action: "deny", reason: "disabled", userId: existing.userId };
+  return {
+    action: "sign-in",
+    userId: existing.userId,
+    changes: { ...NO_CHANGES, markEmailVerified: !existing.emailVerified, revokeEmailTokens: true },
+  };
 }

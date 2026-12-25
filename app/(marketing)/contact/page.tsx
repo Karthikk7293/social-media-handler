@@ -98,7 +98,7 @@ export default function ContactPage() {
         <Card icon={<ReceiptText className="size-4" />} title="Billing questions">
           <p>For a charge, an invoice, cancelling or a refund, include:</p>
           <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-ink-3">
-            <li>the email address of the workspace (the Google account you sign in with);</li>
+            <li>the email address you sign in with;</li>
             <li>the date and amount of the charge; and</li>
             <li>the Razorpay payment ID, if you have it.</li>
           </ul>

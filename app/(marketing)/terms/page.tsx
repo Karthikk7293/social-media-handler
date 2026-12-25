@@ -60,11 +60,20 @@ export default function TermsPage() {
       title: "Eligibility and your account",
       body: (
         <>
-          <p>You must be at least 18 years old to use the service.</p>
           <p>
-            You sign up and sign in with Google. Anyone with a Google account can sign up, and your first sign-in creates your
-            account and one private workspace for you. Keep your Google account secure: you&apos;re responsible for what happens
-            under your sign-in. Tell us straight away if you think someone has used it without your permission.
+            You must be at least 18 years old to use the service. We ask for your date of birth when you sign up, and the date
+            you give must be true.
+          </p>
+          <p>
+            You sign up and sign in with Google, or with your email address (your username) and a password. With a password, you
+            confirm your email address through the link we send before you can sign in. Your first sign-in creates your account
+            and one private workspace for you. The details you give us, such as your name and email address, must be accurate.
+          </p>
+          <p>
+            Keep your sign-in secure: choose a password you don&apos;t use anywhere else, don&apos;t share it, and keep your Google
+            account and email account secure too, since a password reset link goes to your email. You&apos;re responsible for what
+            happens under your sign-in. Tell us straight away if you think someone has used it without your permission, and change
+            your password in Settings.
           </p>
           <p>You can delete your account and everything in your workspace at any time under Settings in the app.</p>
         </>

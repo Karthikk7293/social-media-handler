@@ -47,7 +47,8 @@ export default function AboutPage() {
             How it works
           </h2>
           <p className="mt-3">
-            Anyone can sign up with a Google account, and each person gets a private workspace that nobody else can see. Accounts
+            Anyone 18 or older can sign up with a Google account or an email address and password, and each person gets a
+            private workspace that nobody else can see. Accounts
             connect through each platform&apos;s official sign-in and API, and their tokens are encrypted before they&apos;re
             stored. Visitors can try everything first in the{" "}
             <Link href="/demo" className={linkClass}>

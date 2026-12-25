@@ -1,8 +1,9 @@
 import "server-only";
 import { publicOrigin } from "../lib/domain";
 import type { Platform } from "../lib/types";
-import { emailList, isLiveConfigured, strongAuthSecret, validEncryptionKey } from "./auth/requirements";
+import { emailList, isLiveConfigured, strongAuthSecret, validEmailFrom, validEncryptionKey } from "./auth/requirements";
 import { paymentsReady, razorpayMode, type PlanIds, type RazorpayMode } from "./billing/config";
+import type { ResendConfig } from "./email/resend";
 
 /**
  * Every setting the app reads from the environment, in one place.
@@ -38,6 +39,13 @@ export function config() {
     qstashNextSigningKey: read("QSTASH_NEXT_SIGNING_KEY"),
 
     cronSecret: read("CRON_SECRET"),
+
+    /** Resend: account emails (confirm your email, reset your password). Server only. */
+    resendApiKey: read("RESEND_API_KEY"),
+    /** The sender, e.g. `Social Media Handler <noreply@your-domain>`, on a domain verified in Resend. */
+    emailFrom: read("EMAIL_FROM"),
+    /** Shown on the legal pages; account emails use it as the reply-to address. */
+    supportEmail: read("SUPPORT_EMAIL"),
 
     instagramAppId: read("INSTAGRAM_APP_ID"),
     instagramAppSecret: read("INSTAGRAM_APP_SECRET"),
@@ -133,6 +141,20 @@ export const flags = {
       plans: c.razorpayPlans,
     });
   },
+  /**
+   * Account emails can go out: the app is live and RESEND_API_KEY and a
+   * valid EMAIL_FROM are set. Email-and-password sign-up and "forgot
+   * password" need it; until then they're shown switched off. Google
+   * sign-in and password sign-in for existing accounts don't.
+   */
+  email(): boolean {
+    const c = config();
+    return flags.live() && Boolean(c.resendApiKey) && validEmailFrom(c.emailFrom);
+  },
+  emailFromPresentButInvalid(): boolean {
+    const from = config().emailFrom;
+    return Boolean(from) && !validEmailFrom(from);
+  },
   encryptionKeyPresentButInvalid(): boolean {
     return Boolean(config().tokenEncryptionKey) && !hasValidEncryptionKey();
   },
@@ -150,6 +172,8 @@ export const REQUIRED_ENV = {
   media: ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
   scheduler: ["QSTASH_TOKEN", "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY"],
   cron: ["CRON_SECRET"],
+  /** Resend: both, for email-and-password sign-up and password reset emails. */
+  email: ["RESEND_API_KEY", "EMAIL_FROM"],
   instagram: ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"],
   facebook: ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
   youtube: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
@@ -158,6 +182,13 @@ export const REQUIRED_ENV = {
   payments: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
   paymentPlans: ["RAZORPAY_PLAN_PRO_MONTHLY", "RAZORPAY_PLAN_PRO_YEARLY"],
 } as const;
+
+/** What sendEmail() needs, or null while account emails are off (flags.email()). */
+export function emailSettings(): ResendConfig | null {
+  if (!flags.email()) return null;
+  const c = config();
+  return { apiKey: c.resendApiKey as string, from: c.emailFrom as string, replyTo: c.supportEmail ?? null };
+}
 
 /** Which of the given env vars are set (names only; values never leave the server). */
 export function envPresence(names: readonly string[]): { name: string; set: boolean }[] {
